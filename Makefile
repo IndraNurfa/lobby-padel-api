@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help build test lint fmt scan hooks check
+.PHONY: help build test lint fmt scan hooks check run
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-8s %s\n", $$1, $$2}'
@@ -21,5 +21,8 @@ scan: ## Scan the working tree and history for secrets
 
 hooks: ## Enable the git hooks in .githooks
 	git config core.hooksPath .githooks
+
+run: ## Run the api role with variables from the git-ignored .env
+	set -a; . ./.env; set +a; go run ./cmd/api
 
 check: lint test build ## Lint, test and build (what CI runs, minus the scan)
