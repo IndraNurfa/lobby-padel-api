@@ -1,0 +1,132 @@
+openapi: 3.0.3
+info:
+  title: Lobby Padel API
+  version: 0.1.0
+  description: |
+    Contract for the Lobby Padel booking API. This file is the source of truth:
+    the Go server interface and the web client types are generated from it.
+    Errors are RFC 9457 problem+json (docs/planning/04-lld/04-api.md).
+servers:
+  - url: http://localhost:8080
+    description: Local development
+tags:
+  - name: operations
+    description: Liveness and readiness
+paths:
+  /healthz:
+    get:
+      operationId: getHealthz
+      tags: [operations]
+      summary: Liveness
+      description: Always 200 while the process runs. Touches no dependency.
+      responses:
+        "200":
+          description: The process is alive
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+  /readyz:
+    get:
+      operationId: getReadyz
+      tags: [operations]
+      summary: Readiness
+      description: |
+        200 only when PostgreSQL and Redis answer within one second. A 503 body
+        lists the names of failing dependencies, never error text.
+      responses:
+        "200":
+          description: Ready to serve traffic
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+        "503":
+          description: At least one dependency is unavailable
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  headers:
+    RequestId:
+      description: Request id (the client's value when it is a valid UUID, otherwise generated).
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+    Readiness:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ready, unavailable]
+        failed:
+          type: array
+          description: Names of failing dependencies (only when unavailable).
+          items:
+            type: string
+            enum: [postgres, redis]
+    FieldError:
+      type: object
+      required: [field, code, message]
+      properties:
+        field:
+          type: string
+        code:
+          type: string
+        message:
+          type: string
+    Problem:
+      type: object
+      description: RFC 9457 problem details.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+          description: Stable machine-readable code (see the error catalogue).
+        detail:
+          type: string
+        request_id:
+          type: string
+        errors:
+          type: array
+          description: Present only for 422 VALIDATION_FAILED.
+          items:
+            $ref: "#/components/schemas/FieldError"
+  responses:
+    Problem:
+      description: Error
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"

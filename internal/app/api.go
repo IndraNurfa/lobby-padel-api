@@ -14,6 +14,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"golang.org/x/sync/errgroup"
 
+	"github.com/IndraNurfa/lobby-padel-api/internal/api"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/config"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/db"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/httpx"
@@ -58,11 +59,10 @@ func NewAPI(ctx context.Context, cfg *config.Config, log *slog.Logger) (*API, er
 
 	router := httpx.NewRouter(httpx.RouterOptions{Logger: log, TrustedProxies: cfg.TrustedProxies})
 	router.Use(httpMetrics.Middleware())
-	router.GET("/healthz", httpx.Healthz())
-	router.GET("/readyz", httpx.Readyz(
+	api.RegisterHandlers(router, api.Ops{Ready: httpx.Readyz(
 		httpx.Check{Name: "postgres", Fn: store.Ping},
 		httpx.Check{Name: "redis", Fn: func(ctx context.Context) error { return redisx.Ping(ctx, rdb) }},
-	))
+	)})
 
 	a := &API{log: log, cfg: cfg, store: store, redis: rdb, Router: router}
 	a.closeOne = func() { _ = rdb.Close(); _ = store.Close() }
