@@ -53,8 +53,9 @@ type Config struct {
 	Role Role
 	Env  Env
 
-	HTTPAddr string
-	LogLevel string
+	HTTPAddr    string
+	MetricsAddr string // internal port for /metrics, never behind the ingress
+	LogLevel    string
 
 	DatabaseURL        Secret
 	MigrateDatabaseURL Secret
@@ -100,6 +101,7 @@ func Load(role Role, getenv func(string) string) (*Config, error) {
 	}
 
 	c.HTTPAddr = l.str("HTTP_ADDR", false, ":8080")
+	c.MetricsAddr = l.str("METRICS_ADDR", false, ":9090")
 	c.DatabaseURL = l.urlSecret("DATABASE_URL", "postgres", "postgresql")
 	c.RedisURL = l.urlSecret("REDIS_URL", "redis", "rediss")
 	c.JWT = l.keyring("JWT_KEYS", "JWT_ACTIVE_KID", minJWTKeyBytes, false)
