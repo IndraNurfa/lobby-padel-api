@@ -14,6 +14,9 @@ type RouterOptions struct {
 	Logger         *slog.Logger
 	TrustedProxies []netip.Prefix
 	MaxBodyBytes   int64 // default 1 MiB
+	// Tracing middleware runs right after the request id (so spans can carry
+	// it) and before recovery and the access log (so both see the trace ids).
+	Tracing []gin.HandlerFunc
 }
 
 // NewRouter builds a Gin engine with the standard middleware chain:
@@ -39,7 +42,9 @@ func NewRouter(o RouterOptions) *gin.Engine {
 	if limit <= 0 {
 		limit = 1 << 20
 	}
-	r.Use(RequestID(), Recover(o.Logger), AccessLog(o.Logger), SecurityHeaders(), MaxBody(limit))
+	r.Use(RequestID())
+	r.Use(o.Tracing...)
+	r.Use(Recover(o.Logger), AccessLog(o.Logger), SecurityHeaders(), MaxBody(limit))
 	r.NoRoute(func(c *gin.Context) {
 		Fail(c, problem.New(problem.NotFound, "The requested resource does not exist."))
 	})

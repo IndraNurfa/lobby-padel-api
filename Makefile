@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help build test lint fmt scan hooks check
+.PHONY: help build test lint fmt scan hooks check run generate generate-check
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-8s %s\n", $$1, $$2}'
@@ -21,5 +21,15 @@ scan: ## Scan the working tree and history for secrets
 
 hooks: ## Enable the git hooks in .githooks
 	git config core.hooksPath .githooks
+
+generate: ## Regenerate code from api/openapi.yaml
+	go tool oapi-codegen -config api/oapi-codegen.yaml api/openapi.yaml
+
+generate-check: generate ## Fail if generated code is stale (CI drift check)
+	git diff --exit-code -- internal/api
+	@test -z "$$(git ls-files --others --exclude-standard -- internal/api)" || (echo "untracked generated files"; exit 1)
+
+run: ## Run the api role with variables from the git-ignored .env
+	set -a; . ./.env; set +a; go run ./cmd/api
 
 check: lint test build ## Lint, test and build (what CI runs, minus the scan)
