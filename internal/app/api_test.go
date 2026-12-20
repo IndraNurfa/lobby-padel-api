@@ -76,7 +76,7 @@ func get(t *testing.T, url string) (int, string, http.Header) {
 func TestAPILifecycle(t *testing.T) {
 	mr := miniredis.RunT(t)
 	var logs bytes.Buffer
-	a, err := NewAPI(context.Background(), load(t, env(dbURL(t), "redis://"+mr.Addr()+"/0")), testLogger(&logs))
+	a, err := NewAPI(context.Background(), load(t, env(dbURL(t), "redis://"+mr.Addr()+"/0")), testLogger(&logs), "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,14 +144,14 @@ func TestStartupFailsWithoutDependencies(t *testing.T) {
 
 	t.Run("postgres unreachable", func(t *testing.T) {
 		e := env("postgres://app:hunter2-pass@127.0.0.1:1/x?connect_timeout=1", "redis://"+mr.Addr()+"/0")
-		_, err := NewAPI(ctx, load(t, e), testLogger(&logs))
+		_, err := NewAPI(ctx, load(t, e), testLogger(&logs), "test")
 		if err == nil || strings.Contains(err.Error(), "hunter2-pass") {
 			t.Errorf("want a credential-free error, got %v", err)
 		}
 	})
 	t.Run("redis unreachable", func(t *testing.T) {
 		e := env(dbURL(t), "redis://:hunter2-pass@127.0.0.1:1/0")
-		_, err := NewAPI(ctx, load(t, e), testLogger(&logs))
+		_, err := NewAPI(ctx, load(t, e), testLogger(&logs), "test")
 		if err == nil || strings.Contains(err.Error(), "hunter2-pass") {
 			t.Errorf("want a credential-free error, got %v", err)
 		}
@@ -165,7 +165,7 @@ func TestStartupFailsWithoutDependencies(t *testing.T) {
 		for _, field := range []string{"HTTP_ADDR", "METRICS_ADDR"} {
 			e := env(dbURL(t), "redis://"+mr.Addr()+"/0")
 			e[field] = held.Addr().String()
-			if a, err := NewAPI(ctx, load(t, e), testLogger(&logs)); err == nil {
+			if a, err := NewAPI(ctx, load(t, e), testLogger(&logs), "test"); err == nil {
 				a.closeOne()
 				t.Errorf("%s on an occupied port must fail startup", field)
 			}

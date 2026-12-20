@@ -20,6 +20,7 @@ import (
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/httpx"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/metrics"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/redisx"
+	"github.com/IndraNurfa/lobby-padel-api/internal/platform/tracing"
 )
 
 // API is the HTTP server role: the public API plus the internal metrics port.
@@ -39,13 +40,22 @@ type API struct {
 // NewAPI connects to PostgreSQL and Redis, binds both listeners and builds the
 // router. It fails (and releases everything it opened) if any dependency is
 // unreachable, so the process refuses to start without them.
-func NewAPI(ctx context.Context, cfg *config.Config, log *slog.Logger) (*API, error) {
+func NewAPI(ctx context.Context, cfg *config.Config, log *slog.Logger, version string) (*API, error) {
 	store, err := db.Open(ctx, cfg.DatabaseURL.Reveal(), db.Options{ApplicationName: "lobby-padel-api"})
 	if err != nil {
 		return nil, fmt.Errorf("start: %w", err)
 	}
 	rdb, err := redisx.Open(ctx, cfg.RedisURL.Reveal())
 	if err != nil {
+		_ = store.Close()
+		return nil, fmt.Errorf("start: %w", err)
+	}
+
+	shutdownTracing, err := tracing.Setup(ctx, tracing.Options{
+		Endpoint: cfg.OTLPEndpoint, Service: "api", Version: version, Env: string(cfg.Env),
+	})
+	if err != nil {
+		_ = rdb.Close()
 		_ = store.Close()
 		return nil, fmt.Errorf("start: %w", err)
 	}
@@ -57,7 +67,10 @@ func NewAPI(ctx context.Context, cfg *config.Config, log *slog.Logger) (*API, er
 		return metrics.PoolStats{InUse: st.InUse, WaitDuration: st.WaitDuration}
 	})
 
-	router := httpx.NewRouter(httpx.RouterOptions{Logger: log, TrustedProxies: cfg.TrustedProxies})
+	router := httpx.NewRouter(httpx.RouterOptions{
+		Logger: log, TrustedProxies: cfg.TrustedProxies,
+		Tracing: []gin.HandlerFunc{tracing.Middleware("api"), tracing.Bridge(httpx.ID)},
+	})
 	router.Use(httpMetrics.Middleware())
 	api.RegisterHandlers(router, api.Ops{Ready: httpx.Readyz(
 		httpx.Check{Name: "postgres", Fn: store.Ping},
@@ -65,7 +78,14 @@ func NewAPI(ctx context.Context, cfg *config.Config, log *slog.Logger) (*API, er
 	)})
 
 	a := &API{log: log, cfg: cfg, store: store, redis: rdb, Router: router}
-	a.closeOne = func() { _ = rdb.Close(); _ = store.Close() }
+	a.closeOne = func() {
+		// Flush spans before the pools close; bounded so shutdown cannot hang.
+		fctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = shutdownTracing(fctx)
+		_ = rdb.Close()
+		_ = store.Close()
+	}
 
 	lc := &net.ListenConfig{}
 	if a.ln, err = lc.Listen(ctx, "tcp", cfg.HTTPAddr); err != nil {
