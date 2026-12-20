@@ -3,11 +3,170 @@ linters:
   default: standard
   enable:
     - bodyclose
+    - depguard
     - errorlint
     - gosec
     - misspell
     - noctx
     - unconvert
+  settings:
+    depguard:
+      rules:
+        # LLD 01 section 1: GORM lives only inside repositories and the db platform package.
+        gorm-only-in-repositories:
+          files:
+            - "!**/internal/platform/db/**"
+            - "!**/repository.go"
+            - "!**/repository_test.go"
+          deny:
+            - pkg: gorm.io/gorm
+              desc: GORM may only be imported by repository.go files and internal/platform/db
+            - pkg: gorm.io/driver
+              desc: GORM drivers may only be imported by internal/platform/db
+        # Platform packages are below the modules: they never import them.
+        platform-imports-no-modules:
+          files:
+            - "**/internal/platform/**"
+          deny:
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/identity
+              desc: platform must not depend on the identity module
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/venue
+              desc: platform must not depend on the venue module
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/booking
+              desc: platform must not depend on the booking module
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/payment
+              desc: platform must not depend on the payment module
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/refund
+              desc: platform must not depend on the refund module
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/notification
+              desc: platform must not depend on the notification module
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/analytics
+              desc: platform must not depend on the analytics module
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/audit
+              desc: platform must not depend on the audit module
+        # LLD 01 section 2: the module graph. A module may call only the modules listed in its arrow.
+        module-identity:
+          files:
+            - "**/internal/identity/**"
+          deny:
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/venue
+              desc: "identity may only depend on: audit"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/booking
+              desc: "identity may only depend on: audit"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/payment
+              desc: "identity may only depend on: audit"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/refund
+              desc: "identity may only depend on: audit"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/notification
+              desc: "identity may only depend on: audit"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/analytics
+              desc: "identity may only depend on: audit"
+        module-venue:
+          files:
+            - "**/internal/venue/**"
+          deny:
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/identity
+              desc: "venue may only depend on: audit"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/booking
+              desc: "venue may only depend on: audit"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/payment
+              desc: "venue may only depend on: audit"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/refund
+              desc: "venue may only depend on: audit"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/notification
+              desc: "venue may only depend on: audit"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/analytics
+              desc: "venue may only depend on: audit"
+        module-booking:
+          files:
+            - "**/internal/booking/**"
+          deny:
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/identity
+              desc: "booking may only depend on: venue, refund, audit"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/payment
+              desc: "booking may only depend on: venue, refund, audit (booking emits an outbox event instead; this is what avoids the booking-payment cycle)"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/notification
+              desc: "booking may only depend on: venue, refund, audit"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/analytics
+              desc: "booking may only depend on: venue, refund, audit"
+        module-payment:
+          files:
+            - "**/internal/payment/**"
+          deny:
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/identity
+              desc: "payment may only depend on: booking, refund, audit"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/venue
+              desc: "payment may only depend on: booking, refund, audit"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/notification
+              desc: "payment may only depend on: booking, refund, audit"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/analytics
+              desc: "payment may only depend on: booking, refund, audit"
+        module-refund:
+          files:
+            - "**/internal/refund/**"
+          deny:
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/identity
+              desc: "refund may only depend on: audit"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/venue
+              desc: "refund may only depend on: audit"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/booking
+              desc: "refund may only depend on: audit"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/payment
+              desc: "refund may only depend on: audit"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/notification
+              desc: "refund may only depend on: audit"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/analytics
+              desc: "refund may only depend on: audit"
+        module-notification:
+          files:
+            - "**/internal/notification/**"
+          deny:
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/identity
+              desc: "notification may only depend on: booking, audit"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/venue
+              desc: "notification may only depend on: booking, audit"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/payment
+              desc: "notification may only depend on: booking, audit"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/refund
+              desc: "notification may only depend on: booking, audit"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/analytics
+              desc: "notification may only depend on: booking, audit"
+        module-analytics:
+          files:
+            - "**/internal/analytics/**"
+          deny:
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/identity
+              desc: "analytics may only depend on: nothing (it only reads SQL views / writes its own tables)"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/venue
+              desc: "analytics may only depend on: nothing (it only reads SQL views / writes its own tables)"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/booking
+              desc: "analytics may only depend on: nothing (it only reads SQL views / writes its own tables)"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/payment
+              desc: "analytics may only depend on: nothing (it only reads SQL views / writes its own tables)"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/refund
+              desc: "analytics may only depend on: nothing (it only reads SQL views / writes its own tables)"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/notification
+              desc: "analytics may only depend on: nothing (it only reads SQL views / writes its own tables)"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/audit
+              desc: "analytics may only depend on: nothing (it only reads SQL views / writes its own tables)"
+        module-audit:
+          files:
+            - "**/internal/audit/**"
+          deny:
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/identity
+              desc: "audit may only depend on: nothing (it only reads SQL views / writes its own tables)"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/venue
+              desc: "audit may only depend on: nothing (it only reads SQL views / writes its own tables)"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/booking
+              desc: "audit may only depend on: nothing (it only reads SQL views / writes its own tables)"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/payment
+              desc: "audit may only depend on: nothing (it only reads SQL views / writes its own tables)"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/refund
+              desc: "audit may only depend on: nothing (it only reads SQL views / writes its own tables)"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/notification
+              desc: "audit may only depend on: nothing (it only reads SQL views / writes its own tables)"
+            - pkg: github.com/IndraNurfa/lobby-padel-api/internal/analytics
+              desc: "audit may only depend on: nothing (it only reads SQL views / writes its own tables)"
   exclusions:
     rules:
       # Test files use obviously fake credentials; gosec hardcoded-credential
