@@ -8,6 +8,12 @@ linters:
     - misspell
     - noctx
     - unconvert
+  exclusions:
+    rules:
+      # Test files use obviously fake credentials; gosec hardcoded-credential
+      # checks are noise there.
+      - path: _test\.go
+        linters: [gosec]
 formatters:
   enable:
     - gofmt
