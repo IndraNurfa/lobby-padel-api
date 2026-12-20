@@ -22,13 +22,21 @@ make check      # lint, test, build
 
 `make help` lists all targets. `make scan` runs gitleaks over the history.
 
-Run the API (needs a reachable PostgreSQL and Redis, see [`docs/configuration.md`](docs/configuration.md)):
+Set up the database once (roles, then migrations and seed), see [`docs/runbooks/database.md`](docs/runbooks/database.md):
+
+```bash
+set -a; . ./.env; set +a
+go run ./cmd/migrate                      # MIGRATE_DATABASE_URL, role lobby_migrate
+go run ./cmd/cli seed --profile init      # DATABASE_URL, role lobby_app
+```
+
+Run the API (needs a reachable PostgreSQL and Redis, see [`docs/configuration.md`](docs/configuration.md)). It refuses to start when the schema is behind the build:
 
 ```bash
 make run        # loads variables from .env
 ```
 
-Integration tests need a disposable PostgreSQL. Without `TEST_DATABASE_URL` they are skipped:
+Integration tests need a disposable PostgreSQL superuser URL (each test creates and drops its own database; never point it at a server you care about). Without `TEST_DATABASE_URL` they are skipped:
 
 ```bash
 TEST_DATABASE_URL='postgres://...' make test
