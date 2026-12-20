@@ -2,7 +2,7 @@
 
 Backend for Lobby Padel court booking: a modular monolith in Go (Gin, GORM inside repositories only), PostgreSQL, Redis, Midtrans Snap (sandbox). The legacy system is a behavior reference only.
 
-Status: **M0 skeleton.** The binary is a placeholder; the platform layer arrives in M1. Design lives in [`docs/planning`](docs/planning) (start with `05-engineering-roadmap.md` and `04-lld/README.md`).
+Status: **M1 platform layer.** The `api` role starts, serves `/healthz` and `/readyz`, and exposes `/metrics` on an internal port. Business modules arrive from M3. Design lives in [`docs/planning`](docs/planning) (start with `05-engineering-roadmap.md` and `04-lld/README.md`).
 
 ## Requirements
 
@@ -21,6 +21,20 @@ make check      # lint, test, build
 ```
 
 `make help` lists all targets. `make scan` runs gitleaks over the history.
+
+Run the API (needs a reachable PostgreSQL and Redis, see [`docs/configuration.md`](docs/configuration.md)):
+
+```bash
+make run        # loads variables from .env
+```
+
+Integration tests need a disposable PostgreSQL. Without `TEST_DATABASE_URL` they are skipped:
+
+```bash
+TEST_DATABASE_URL='postgres://...' make test
+```
+
+After editing `api/openapi.yaml`, run `make generate` and commit the result; CI fails on drift (`make generate-check`).
 
 ## Rules
 
