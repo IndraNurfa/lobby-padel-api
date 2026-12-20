@@ -1,0 +1,19 @@
+# Environment files: only .env.example is tracked
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Build and test output
+/bin/
+/dist/
+*.test
+*.out
+coverage.*
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+._*
