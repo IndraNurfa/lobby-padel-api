@@ -1,0 +1,10 @@
+# Generates the Gin server interface, models and the embedded spec.
+# Run: make generate   (CI fails if the checked-in output is stale)
+package: api
+output: internal/api/api.gen.go
+generate:
+  gin-server: true
+  models: true
+  embedded-spec: true
+output-options:
+  skip-prune: true
