@@ -68,7 +68,7 @@ func TestSensitiveKeysAreRedacted(t *testing.T) {
 		"body", "request_body", "response_body", "payload", "webhook_payload",
 		"credentials", "database_url", "redis_url", "dsn",
 	}
-	const secret = "s3cr3t-value-123"
+	const secret = "sentinel-must-not-appear"
 	for _, k := range keys {
 		var buf bytes.Buffer
 		l := newTestLogger(&buf)
