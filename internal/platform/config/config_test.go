@@ -56,7 +56,7 @@ func TestLoadValid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.HTTPAddr != ":8080" || c.LogLevel != "info" {
+	if c.HTTPAddr != ":8080" || c.MetricsAddr != ":9090" || c.LogLevel != "info" {
 		t.Errorf("defaults wrong: %q %q", c.HTTPAddr, c.LogLevel)
 	}
 	if c.MidtransBase != "https://app.sandbox.midtrans.com" {
