@@ -37,7 +37,7 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	a, err := app.NewAPI(ctx, cfg, log)
+	a, err := app.NewAPI(ctx, cfg, log, version)
 	if err != nil {
 		return err
 	}
