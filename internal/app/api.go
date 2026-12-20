@@ -14,11 +14,13 @@ import (
 	"github.com/redis/go-redis/v9"
 	"golang.org/x/sync/errgroup"
 
+	"github.com/IndraNurfa/lobby-padel-api/db/migrations"
 	"github.com/IndraNurfa/lobby-padel-api/internal/api"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/config"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/db"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/httpx"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/metrics"
+	"github.com/IndraNurfa/lobby-padel-api/internal/platform/migrate"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/redisx"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/tracing"
 )
@@ -37,12 +39,19 @@ type API struct {
 	closeOne func()
 }
 
-// NewAPI connects to PostgreSQL and Redis, binds both listeners and builds the
-// router. It fails (and releases everything it opened) if any dependency is
-// unreachable, so the process refuses to start without them.
+// NewAPI connects to PostgreSQL and Redis, checks the schema version, binds
+// both listeners and builds the router. It fails (and releases everything it
+// opened) if any dependency is unreachable or the schema is behind, so the
+// process refuses to start in that case.
 func NewAPI(ctx context.Context, cfg *config.Config, log *slog.Logger, version string) (*API, error) {
 	store, err := db.Open(ctx, cfg.DatabaseURL.Reveal(), db.Options{ApplicationName: "lobby-padel-api"})
 	if err != nil {
+		return nil, fmt.Errorf("start: %w", err)
+	}
+	// Refuse to serve against a schema older than this build (LLD 09 section 5).
+	// Only the migrate role changes the schema; this is a read.
+	if err := migrate.CheckVersion(ctx, store.SQL(), migrations.FS); err != nil {
+		_ = store.Close()
 		return nil, fmt.Errorf("start: %w", err)
 	}
 	rdb, err := redisx.Open(ctx, cfg.RedisURL.Reveal())

@@ -5,11 +5,11 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +18,8 @@ import (
 
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/config"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/logging"
+	"github.com/IndraNurfa/lobby-padel-api/internal/platform/migrate"
+	"github.com/IndraNurfa/lobby-padel-api/internal/platform/testdb"
 )
 
 func b64(n int, fill byte) string {
@@ -52,13 +54,10 @@ func testLogger(buf *bytes.Buffer) *slog.Logger {
 	return logging.New(buf, logging.Options{Level: slog.LevelDebug, Service: "api", Version: "test"})
 }
 
+// dbURL returns the app-role URL of a fresh, fully migrated database.
 func dbURL(t *testing.T) string {
 	t.Helper()
-	u := os.Getenv("TEST_DATABASE_URL")
-	if u == "" {
-		t.Skip("TEST_DATABASE_URL not set")
-	}
-	return u
+	return testdb.Open(t, true).AppURL
 }
 
 func get(t *testing.T, url string) (int, string, http.Header) {
@@ -154,6 +153,19 @@ func TestStartupFailsWithoutDependencies(t *testing.T) {
 		_, err := NewAPI(ctx, load(t, e), testLogger(&logs), "test")
 		if err == nil || strings.Contains(err.Error(), "hunter2-pass") {
 			t.Errorf("want a credential-free error, got %v", err)
+		}
+	})
+	t.Run("schema behind the build", func(t *testing.T) {
+		// A database that was never migrated: the check must stop startup
+		// before any port is bound.
+		e := env(testdb.Open(t, false).AppURL, "redis://"+mr.Addr()+"/0")
+		a, err := NewAPI(ctx, load(t, e), testLogger(&logs), "test")
+		if err == nil {
+			a.closeOne()
+			t.Fatal("startup must fail when the schema is behind")
+		}
+		if !errors.Is(err, migrate.ErrSchemaBehind) {
+			t.Errorf("err = %v, want ErrSchemaBehind", err)
 		}
 	})
 	t.Run("port already in use", func(t *testing.T) {
