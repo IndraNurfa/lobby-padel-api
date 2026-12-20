@@ -3,11 +3,10 @@
 package httpx
 
 import (
-	"crypto/rand"
-	"fmt"
 	"regexp"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/logging"
 )
@@ -17,16 +16,8 @@ const HeaderRequestID = "X-Request-Id"
 
 var uuidRE = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
-// NewRequestID returns a random UUIDv4.
-func NewRequestID() string {
-	var b [16]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		panic("httpx: no randomness: " + err.Error())
-	}
-	b[6] = (b[6] & 0x0f) | 0x40
-	b[8] = (b[8] & 0x3f) | 0x80
-	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
-}
+// NewRequestID returns a random UUIDv4 (crypto/rand under the hood).
+func NewRequestID() string { return uuid.NewString() }
 
 // RequestID uses the client's X-Request-Id when it is a valid UUID, otherwise
 // generates one. The id is echoed in the response and stored in the context so

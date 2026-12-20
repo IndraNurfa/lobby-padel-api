@@ -82,6 +82,9 @@ func TestRequestIDGeneratedAndValidated(t *testing.T) {
 	if a == b {
 		t.Error("ids must be unique")
 	}
+	if !uuidRE.MatchString(a) || a[14] != '4' {
+		t.Errorf("%q is not a UUIDv4 accepted by the request id middleware", a)
+	}
 }
 
 func TestNotFoundIsProblemJSON(t *testing.T) {
