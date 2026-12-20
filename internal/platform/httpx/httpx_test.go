@@ -359,3 +359,70 @@ func TestServerTimeoutsSet(t *testing.T) {
 		t.Errorf("missing timeouts: %+v", s)
 	}
 }
+
+type bindDst struct {
+	Name string `json:"name"`
+	Age  int    `json:"age"`
+}
+
+func bindRouter(t *testing.T, limit int64) *gin.Engine {
+	r, _ := testRouter(t, RouterOptions{MaxBodyBytes: limit})
+	r.POST("/b", func(c *gin.Context) {
+		var d bindDst
+		if err := BindJSON(c, &d); err != nil {
+			Fail(c, err)
+			return
+		}
+		c.JSON(200, d)
+	})
+	return r
+}
+
+func TestBindJSON(t *testing.T) {
+	r := bindRouter(t, 64)
+	jsonCT := map[string]string{"Content-Type": "application/json"}
+	cases := []struct {
+		name    string
+		hdr     map[string]string
+		body    string
+		status  int
+		contain string
+	}{
+		{"ok", jsonCT, `{"name":"Dina","age":30}`, 200, "Dina"},
+		{"ok with charset", map[string]string{"Content-Type": "application/json; charset=utf-8"}, `{"name":"x"}`, 200, ""},
+		{"wrong content type", map[string]string{"Content-Type": "text/plain"}, `{"name":"x"}`, 400, "Content-Type"},
+		{"no content type", nil, `{"name":"x"}`, 400, "Content-Type"},
+		{"empty", jsonCT, ``, 400, "required"},
+		{"whitespace", jsonCT, "  \n", 400, "required"},
+		{"malformed", jsonCT, `{"name":`, 400, "not valid JSON"},
+		{"unknown field", jsonCT, `{"name":"x","admin":true}`, 400, `Unknown field "admin"`},
+		{"wrong type", jsonCT, `{"name":"x","age":"old"}`, 400, `"age"`},
+		{"trailing value", jsonCT, `{"name":"x"}{"name":"y"}`, 400, "single JSON value"},
+		{"too large", jsonCT, `{"name":"` + strings.Repeat("a", 100) + `"}`, 400, "too large"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := do(r, "POST", "/b", tc.hdr, strings.NewReader(tc.body))
+			if rec.Code != tc.status {
+				t.Fatalf("status %d, want %d: %s", rec.Code, tc.status, rec.Body.String())
+			}
+			if tc.status == 400 && rec.Header().Get("Content-Type") != "application/problem+json" {
+				t.Error("errors must be problem+json")
+			}
+			var p problem.Problem
+			_ = json.Unmarshal(rec.Body.Bytes(), &p)
+			if tc.contain != "" && !strings.Contains(rec.Body.String(), tc.contain) && !strings.Contains(p.Detail, tc.contain) {
+				t.Errorf("body %s lacks %q", rec.Body.String(), tc.contain)
+			}
+		})
+	}
+}
+
+func TestBindJSONDoesNotEchoValues(t *testing.T) {
+	r := bindRouter(t, 1024)
+	rec := do(r, "POST", "/b", map[string]string{"Content-Type": "application/json"},
+		strings.NewReader(`{"name":"x","age":"hunter2-secret"}`))
+	if rec.Code != 400 || strings.Contains(rec.Body.String(), "hunter2-secret") {
+		t.Errorf("%d %s", rec.Code, rec.Body.String())
+	}
+}
