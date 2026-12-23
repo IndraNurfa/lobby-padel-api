@@ -23,7 +23,10 @@ CREATE TRIGGER booking_history_no_truncate   BEFORE TRUNCATE ON booking_history 
 GRANT SELECT, INSERT ON audit_log, ledger_entries, payment_history, booking_history TO lobby_app;
 -- Mutable tables without deletes (rows are kept for history).
 GRANT SELECT, INSERT, UPDATE ON venues, venue_hours, court_types, courts, court_blocks,
-  users, bookings, payments, payment_events, refunds, email_deliveries TO lobby_app;
+  users, bookings, payments, refunds, email_deliveries TO lobby_app;
+-- Raw webhooks: only the processed marker may change.
+GRANT SELECT, INSERT ON payment_events TO lobby_app;
+GRANT UPDATE (processed_at, outcome) ON payment_events TO lobby_app;
 -- Tables with expiry or purge jobs.
 GRANT SELECT, INSERT, UPDATE, DELETE ON sessions, refresh_tokens, court_claims,
   outbox_events, idempotency_keys TO lobby_app;

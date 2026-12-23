@@ -450,6 +450,21 @@ func TestReadonlyRoleCannotWrite(t *testing.T) {
 	wantCode(t, err, codePrivilege, "readonly DELETE")
 }
 
+// LLD 02 section 3: the app may mark a webhook as processed, never rewrite it.
+func TestPaymentEventsOnlyProcessedMarkerIsWritable(t *testing.T) {
+	d := testdb.Open(t, true)
+	app := d.Connect(t, d.AppURL)
+
+	_, err := app.Exec(`INSERT INTO payment_events (id,order_id,event_key,signature_valid,payload) VALUES ($1,'ORD-1','k',true,'{}')`, id())
+	mustOK(t, err, "insert event")
+	_, err = app.Exec(`UPDATE payment_events SET processed_at = now(), outcome = 'APPLIED'`)
+	mustOK(t, err, "mark processed")
+	for _, set := range []string{`payload = '{"a":1}'`, `signature_valid = false`, `event_key = 'other'`, `order_id = 'ORD-2'`, `received_at = now()`} {
+		_, err = app.Exec(`UPDATE payment_events SET ` + set)
+		wantCode(t, err, codePrivilege, "app rewrites "+set)
+	}
+}
+
 // The exact privilege matrix of LLD 02 section 3 and 4, read from the catalog
 // so a forgotten or extra grant fails the test.
 func TestAppPrivilegeMatrix(t *testing.T) {
@@ -468,7 +483,7 @@ func TestAppPrivilegeMatrix(t *testing.T) {
 		"payment_history": {S, I},
 		"booking_history": {S, I},
 		"system_events":   {S, I, D},
-		"payment_events":  {S, I, U},
+		"payment_events":  {S, I}, // UPDATE is per column, see below
 
 		"venues": {S, I, U}, "venue_hours": {S, I, U}, "court_types": {S, I, U}, "courts": {S, I, U},
 		"court_blocks": {S, I, U}, "users": {S, I, U}, "bookings": {S, I, U}, "payments": {S, I, U},
