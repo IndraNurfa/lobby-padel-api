@@ -173,6 +173,10 @@ linters:
       # checks are noise there.
       - path: _test\.go
         linters: [gosec]
+      # Test code and the integration-test helper use the plain database/sql
+      # calls; passing a context through every fixture statement is noise.
+      - path: (_test\.go|internal/platform/testdb/)
+        linters: [noctx]
 formatters:
   enable:
     - gofmt

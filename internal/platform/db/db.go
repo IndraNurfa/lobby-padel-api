@@ -101,6 +101,10 @@ func (s *Store) Ping(ctx context.Context) error {
 // Close releases the pool.
 func (s *Store) Close() error { return s.sqlD.Close() }
 
+// SQL returns the underlying pool for code that must not go through GORM,
+// such as the schema version check. Repositories use Conn instead.
+func (s *Store) SQL() *sql.DB { return s.sqlD }
+
 // Stats exposes pool statistics for metrics.
 func (s *Store) Stats() sql.DBStats { return s.sqlD.Stats() }
 
