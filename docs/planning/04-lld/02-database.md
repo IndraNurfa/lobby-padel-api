@@ -208,7 +208,9 @@ CREATE TABLE court_claims (
   CHECK ((kind = 'BOOKING' AND booking_id IS NOT NULL AND block_id IS NULL) OR
          (kind = 'BLOCK'   AND block_id   IS NOT NULL AND booking_id IS NULL)),
   CHECK (lower_inc(during) AND NOT upper_inc(during)),
-  CHECK (date_part('minute', lower(during)) = 0 AND date_part('minute', upper(during)) = 0),
+  CHECK (coalesce(isfinite(lower(during)) AND isfinite(upper(during)), false)),  -- never open-ended
+  CHECK (date_part('minute', lower(during)) = 0 AND date_part('second', lower(during)) = 0
+     AND date_part('minute', upper(during)) = 0 AND date_part('second', upper(during)) = 0),
   EXCLUDE USING gist (court_id WITH =, during WITH &&)
 );
 CREATE INDEX court_claims_expiry_idx ON court_claims (expires_at) WHERE expires_at IS NOT NULL;
@@ -463,7 +465,7 @@ SELECT count(*) FROM bookings WHERE user_id = $1 AND status = 'PENDING_PAYMENT' 
 | Metric | Definition |
 |---|---|
 | Bookings over time | count of `CONFIRMED` bookings (and cancelled separately) by `starts_at` local date |
-| Revenue over time | `SUM(cash_delta)` from `ledger_entries` by `occurred_at` local date, split into received and refunded |
+| Revenue over time | `SUM(cash_delta)` from `ledger_entries` by `occurred_at` local date, split into received and refunded; a `REVERSAL` reduces the side it corrects, on its own `occurred_at` date |
 | Court utilization | confirmed booked hours (sum of `hours`) divided by available hours (courts times open hours per day, minus block hours), per court and per period |
 | Cancellation rate | `CANCELLED` online bookings divided by online bookings created in the period |
 | Expiry rate | `EXPIRED` divided by online bookings created in the period |
