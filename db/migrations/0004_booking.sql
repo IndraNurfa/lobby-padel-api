@@ -61,7 +61,10 @@ CREATE TABLE court_claims (
   CHECK ((kind = 'BOOKING' AND booking_id IS NOT NULL AND block_id IS NULL) OR
          (kind = 'BLOCK'   AND block_id   IS NOT NULL AND booking_id IS NULL)),
   CHECK (lower_inc(during) AND NOT upper_inc(during)),
-  CHECK (date_part('minute', lower(during)) = 0 AND date_part('minute', upper(during)) = 0),
+  -- isfinite is NULL for a missing bound and a CHECK passes on NULL, hence coalesce.
+  CHECK (coalesce(isfinite(lower(during)) AND isfinite(upper(during)), false)),
+  CHECK (date_part('minute', lower(during)) = 0 AND date_part('second', lower(during)) = 0
+     AND date_part('minute', upper(during)) = 0 AND date_part('second', upper(during)) = 0),
   CONSTRAINT court_claims_no_overlap EXCLUDE USING gist (court_id WITH =, during WITH &&)
 );
 CREATE INDEX court_claims_expiry_idx ON court_claims (expires_at) WHERE expires_at IS NOT NULL;

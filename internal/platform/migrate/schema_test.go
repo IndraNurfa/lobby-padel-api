@@ -183,6 +183,11 @@ func TestClaimShapeChecks(t *testing.T) {
 	wantCode(t, ins(`tstzrange('2026-12-23 10:00+07','2026-12-23 11:00+07','(]')`), codeCheck, "lower bound exclusive")
 	wantCode(t, ins(`tstzrange('2026-12-23 10:30+07','2026-12-23 11:30+07','[)')`), codeCheck, "half-hour bounds")
 
+	wantCode(t, ins(`tstzrange('2026-12-23 10:00:30+07','2026-12-23 11:00+07','[)')`), codeCheck, "seconds in lower bound")
+	wantCode(t, ins(`tstzrange('2026-12-23 10:00+07','2026-12-23 11:00:00.5+07','[)')`), codeCheck, "fraction in upper bound")
+	wantCode(t, ins(`tstzrange('2026-12-23 10:00+07',NULL,'[)')`), codeCheck, "no upper bound")
+	wantCode(t, ins(`tstzrange('2026-12-23 10:00+07','infinity','[)')`), codeCheck, "infinite upper bound")
+
 	// kind and reference must agree.
 	_, err = admin.Exec(`INSERT INTO court_claims (id, venue_id, court_id, kind, block_id, during)
 		VALUES ($1,$2,$3,'BOOKING',$4,tstzrange($5,$6,'[)'))`, id(), f.venue, f.court1, id(), at(23, 10), at(23, 11))
