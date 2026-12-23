@@ -20,8 +20,12 @@ FROM bookings b;
 CREATE VIEW v_revenue_daily AS
 SELECT l.venue_id,
        (l.occurred_at AT TIME ZONE 'Asia/Jakarta')::date AS local_date,
-       COALESCE(SUM(l.cash_delta) FILTER (WHERE l.cash_delta > 0), 0)  AS received,
-       COALESCE(-SUM(l.cash_delta) FILTER (WHERE l.cash_delta < 0), 0) AS refunded,
+       -- A REVERSAL carries the opposite sign of the entry it corrects, so it
+       -- reduces that side instead of counting on the other one.
+       COALESCE(SUM(l.cash_delta) FILTER (
+         WHERE (l.cash_delta > 0) <> (l.entry_type = 'REVERSAL')), 0)  AS received,
+       COALESCE(-SUM(l.cash_delta) FILTER (
+         WHERE (l.cash_delta < 0) <> (l.entry_type = 'REVERSAL')), 0) AS refunded,
        SUM(l.cash_delta)                                               AS net
 FROM ledger_entries l
 GROUP BY l.venue_id, (l.occurred_at AT TIME ZONE 'Asia/Jakarta')::date;

@@ -612,6 +612,14 @@ func TestAnalyticsViews(t *testing.T) {
 	if date != "2026-12-21" || rec != 150000 || refd != 40000 || net != 110000 {
 		t.Fatalf("v_revenue_daily = %s %d %d %d, want 2026-12-21 150000 40000 110000", date, rec, refd, net)
 	}
+
+	// A correction reduces the side it corrects; it is not a refund or income.
+	ins("REVERSAL", -50000, at(21, 13)) // undoes a payment
+	ins("REVERSAL", 40000, at(21, 14))  // undoes a paid refund
+	mustOK(t, utc.QueryRowContext(context.Background(), `SELECT received, refunded, net FROM v_revenue_daily`).Scan(&rec, &refd, &net), "revenue after reversals")
+	if rec != 100000 || refd != 0 || net != 100000 {
+		t.Fatalf("v_revenue_daily after reversals = %d %d %d, want 100000 0 100000", rec, refd, net)
+	}
 }
 
 func TestForeignKeysProtectHistory(t *testing.T) {
