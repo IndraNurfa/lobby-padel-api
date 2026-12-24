@@ -35,6 +35,45 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for ProfileRole.
+const (
+	ADMIN  ProfileRole = "ADMIN"
+	PLAYER ProfileRole = "PLAYER"
+)
+
+// Valid indicates whether the value is a known member of the ProfileRole enum.
+func (e ProfileRole) Valid() bool {
+	switch e {
+	case ADMIN:
+		return true
+	case PLAYER:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProfileStatus.
+const (
+	ACTIVE              ProfileStatus = "ACTIVE"
+	PENDINGVERIFICATION ProfileStatus = "PENDING_VERIFICATION"
+	SUSPENDED           ProfileStatus = "SUSPENDED"
+)
+
+// Valid indicates whether the value is a known member of the ProfileStatus enum.
+func (e ProfileStatus) Valid() bool {
+	switch e {
+	case ACTIVE:
+		return true
+	case PENDINGVERIFICATION:
+		return true
+	case SUSPENDED:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReadinessFailed.
 const (
 	Postgres ReadinessFailed = "postgres"
@@ -101,6 +140,12 @@ type BlockList struct {
 	Total    int     `json:"total"`
 }
 
+// ChangePasswordRequest defines model for ChangePasswordRequest.
+type ChangePasswordRequest struct {
+	CurrentPassword string `json:"current_password"`
+	NewPassword     string `json:"new_password"`
+}
+
 // Court defines model for Court.
 type Court struct {
 	CourtTypeId openapi_types.UUID `json:"court_type_id"`
@@ -161,6 +206,11 @@ type CourtUpdate struct {
 	Name        *string             `json:"name,omitempty"`
 }
 
+// EmailRequest defines model for EmailRequest.
+type EmailRequest struct {
+	Email string `json:"email"`
+}
+
 // FieldError defines model for FieldError.
 type FieldError struct {
 	Code    string `json:"code"`
@@ -182,6 +232,12 @@ type Hours struct {
 	Open  string `json:"open"`
 }
 
+// LoginRequest defines model for LoginRequest.
+type LoginRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
 // Problem RFC 9457 problem details.
 type Problem struct {
 	// Code Stable machine-readable code (see the error catalogue).
@@ -194,6 +250,28 @@ type Problem struct {
 	Status    int           `json:"status"`
 	Title     string        `json:"title"`
 	Type      string        `json:"type"`
+}
+
+// Profile defines model for Profile.
+type Profile struct {
+	Email    openapi_types.Email `json:"email"`
+	FullName string              `json:"full_name"`
+	Id       openapi_types.UUID  `json:"id"`
+	Phone    *string             `json:"phone,omitempty"`
+	Role     ProfileRole         `json:"role"`
+	Status   ProfileStatus       `json:"status"`
+}
+
+// ProfileRole defines model for Profile.Role.
+type ProfileRole string
+
+// ProfileStatus defines model for Profile.Status.
+type ProfileStatus string
+
+// ProfileUpdate defines model for ProfileUpdate.
+type ProfileUpdate struct {
+	FullName *string `json:"full_name,omitempty"`
+	Phone    *string `json:"phone,omitempty"`
 }
 
 // Readiness defines model for Readiness.
@@ -209,12 +287,59 @@ type ReadinessFailed string
 // ReadinessStatus defines model for Readiness.Status.
 type ReadinessStatus string
 
+// RefreshRequest defines model for RefreshRequest.
+type RefreshRequest struct {
+	RefreshToken string `json:"refresh_token"`
+}
+
+// RegisterRequest defines model for RegisterRequest.
+type RegisterRequest struct {
+	Email    string  `json:"email"`
+	FullName string  `json:"full_name"`
+	Password string  `json:"password"`
+	Phone    *string `json:"phone,omitempty"`
+}
+
+// ResetPasswordRequest defines model for ResetPasswordRequest.
+type ResetPasswordRequest struct {
+	NewPassword string `json:"new_password"`
+	Token       string `json:"token"`
+}
+
+// Session defines model for Session.
+type Session struct {
+	CreatedAt  time.Time          `json:"created_at"`
+	Current    bool               `json:"current"`
+	Id         openapi_types.UUID `json:"id"`
+	LastUsedAt time.Time          `json:"last_used_at"`
+	UserAgent  string             `json:"user_agent"`
+}
+
+// SessionList defines model for SessionList.
+type SessionList struct {
+	Items []Session `json:"items"`
+}
+
 // Slot defines model for Slot.
 type Slot struct {
 	Available bool               `json:"available"`
 	CourtId   openapi_types.UUID `json:"court_id"`
 	Hour      int                `json:"hour"`
 	StartsAt  time.Time          `json:"starts_at"`
+}
+
+// TokenPair defines model for TokenPair.
+type TokenPair struct {
+	AccessExpiresAt  time.Time `json:"access_expires_at"`
+	AccessToken      string    `json:"access_token"`
+	RefreshExpiresAt time.Time `json:"refresh_expires_at"`
+	RefreshToken     string    `json:"refresh_token"`
+	User             Profile   `json:"user"`
+}
+
+// TokenRequest defines model for TokenRequest.
+type TokenRequest struct {
+	Token string `json:"token"`
 }
 
 // Venue defines model for Venue.
@@ -304,6 +429,30 @@ type AdminUpdateVenueJSONRequestBody = VenueSettingsUpdate
 // AdminPutHoursJSONRequestBody defines body for AdminPutHours for application/json ContentType.
 type AdminPutHoursJSONRequestBody = Hours
 
+// LoginJSONRequestBody defines body for Login for application/json ContentType.
+type LoginJSONRequestBody = LoginRequest
+
+// ForgotPasswordJSONRequestBody defines body for ForgotPassword for application/json ContentType.
+type ForgotPasswordJSONRequestBody = EmailRequest
+
+// ResetPasswordJSONRequestBody defines body for ResetPassword for application/json ContentType.
+type ResetPasswordJSONRequestBody = ResetPasswordRequest
+
+// RefreshJSONRequestBody defines body for Refresh for application/json ContentType.
+type RefreshJSONRequestBody = RefreshRequest
+
+// RegisterJSONRequestBody defines body for Register for application/json ContentType.
+type RegisterJSONRequestBody = RegisterRequest
+
+// VerifyEmailJSONRequestBody defines body for VerifyEmail for application/json ContentType.
+type VerifyEmailJSONRequestBody = TokenRequest
+
+// UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
+type UpdateMeJSONRequestBody = ProfileUpdate
+
+// ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
+type ChangePasswordJSONRequestBody = ChangePasswordRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetHealthz Liveness
@@ -348,12 +497,54 @@ type ServerInterface interface {
 	// AdminPutHours Set opening hours of a day type
 	// (PUT /v1/admin/venue/hours/{day_type})
 	AdminPutHours(c *gin.Context, dayType string)
+	// Login Open a session
+	// (POST /v1/auth/login)
+	Login(c *gin.Context)
+	// Logout End the current session
+	// (POST /v1/auth/logout)
+	Logout(c *gin.Context)
+	// LogoutAll End every session
+	// (POST /v1/auth/logout-all)
+	LogoutAll(c *gin.Context)
+	// ForgotPassword Send a password reset link
+	// (POST /v1/auth/password/forgot)
+	ForgotPassword(c *gin.Context)
+	// ResetPassword Set a new password from a link
+	// (POST /v1/auth/password/reset)
+	ResetPassword(c *gin.Context)
+	// Refresh Rotate the tokens of a session
+	// (POST /v1/auth/refresh)
+	Refresh(c *gin.Context)
+	// Register Create a player account
+	// (POST /v1/auth/register)
+	Register(c *gin.Context)
+	// ResendVerification Send a new verification link
+	// (POST /v1/auth/resend-verification)
+	ResendVerification(c *gin.Context)
+	// VerifyEmail Activate an account from the emailed link
+	// (POST /v1/auth/verify-email)
+	VerifyEmail(c *gin.Context)
 	// GetAvailability Hourly slots of one date
 	// (GET /v1/availability)
 	GetAvailability(c *gin.Context, params GetAvailabilityParams)
 	// ListCourts Active courts with type and price
 	// (GET /v1/courts)
 	ListCourts(c *gin.Context, params ListCourtsParams)
+	// GetMe Own profile
+	// (GET /v1/me)
+	GetMe(c *gin.Context)
+	// UpdateMe Change name or phone
+	// (PATCH /v1/me)
+	UpdateMe(c *gin.Context)
+	// ChangePassword Change the password
+	// (POST /v1/me/password)
+	ChangePassword(c *gin.Context)
+	// ListSessions Own active sessions
+	// (GET /v1/me/sessions)
+	ListSessions(c *gin.Context)
+	// RevokeSession End one of own sessions
+	// (DELETE /v1/me/sessions/{id})
+	RevokeSession(c *gin.Context, id openapi_types.UUID)
 	// GetVenue Venue, opening hours and booking rules
 	// (GET /v1/venue)
 	GetVenue(c *gin.Context)
@@ -685,6 +876,123 @@ func (siw *ServerInterfaceWrapper) AdminPutHours(c *gin.Context) {
 	siw.Handler.AdminPutHours(c, dayType)
 }
 
+// Login operation middleware
+func (siw *ServerInterfaceWrapper) Login(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Login(c)
+}
+
+// Logout operation middleware
+func (siw *ServerInterfaceWrapper) Logout(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Logout(c)
+}
+
+// LogoutAll operation middleware
+func (siw *ServerInterfaceWrapper) LogoutAll(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.LogoutAll(c)
+}
+
+// ForgotPassword operation middleware
+func (siw *ServerInterfaceWrapper) ForgotPassword(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ForgotPassword(c)
+}
+
+// ResetPassword operation middleware
+func (siw *ServerInterfaceWrapper) ResetPassword(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ResetPassword(c)
+}
+
+// Refresh operation middleware
+func (siw *ServerInterfaceWrapper) Refresh(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Refresh(c)
+}
+
+// Register operation middleware
+func (siw *ServerInterfaceWrapper) Register(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Register(c)
+}
+
+// ResendVerification operation middleware
+func (siw *ServerInterfaceWrapper) ResendVerification(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ResendVerification(c)
+}
+
+// VerifyEmail operation middleware
+func (siw *ServerInterfaceWrapper) VerifyEmail(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.VerifyEmail(c)
+}
+
 // GetAvailability operation middleware
 func (siw *ServerInterfaceWrapper) GetAvailability(c *gin.Context) {
 
@@ -755,6 +1063,83 @@ func (siw *ServerInterfaceWrapper) ListCourts(c *gin.Context) {
 	siw.Handler.ListCourts(c, params)
 }
 
+// GetMe operation middleware
+func (siw *ServerInterfaceWrapper) GetMe(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetMe(c)
+}
+
+// UpdateMe operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMe(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.UpdateMe(c)
+}
+
+// ChangePassword operation middleware
+func (siw *ServerInterfaceWrapper) ChangePassword(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ChangePassword(c)
+}
+
+// ListSessions operation middleware
+func (siw *ServerInterfaceWrapper) ListSessions(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListSessions(c)
+}
+
+// RevokeSession operation middleware
+func (siw *ServerInterfaceWrapper) RevokeSession(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.RevokeSession(c, id)
+}
+
 // GetVenue operation middleware
 func (siw *ServerInterfaceWrapper) GetVenue(c *gin.Context) {
 
@@ -812,6 +1197,20 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/v1/admin/courts/:id/blocks", wrapper.AdminListBlocks)
 	router.POST(options.BaseURL+"/v1/admin/courts/:id/blocks", wrapper.AdminCreateBlock)
 	router.DELETE(options.BaseURL+"/v1/admin/blocks/:id", wrapper.AdminDeleteBlock)
+	router.POST(options.BaseURL+"/v1/auth/register", wrapper.Register)
+	router.POST(options.BaseURL+"/v1/auth/verify-email", wrapper.VerifyEmail)
+	router.POST(options.BaseURL+"/v1/auth/resend-verification", wrapper.ResendVerification)
+	router.POST(options.BaseURL+"/v1/auth/login", wrapper.Login)
+	router.POST(options.BaseURL+"/v1/auth/refresh", wrapper.Refresh)
+	router.POST(options.BaseURL+"/v1/auth/logout", wrapper.Logout)
+	router.POST(options.BaseURL+"/v1/auth/logout-all", wrapper.LogoutAll)
+	router.POST(options.BaseURL+"/v1/auth/password/forgot", wrapper.ForgotPassword)
+	router.POST(options.BaseURL+"/v1/auth/password/reset", wrapper.ResetPassword)
+	router.GET(options.BaseURL+"/v1/me", wrapper.GetMe)
+	router.PATCH(options.BaseURL+"/v1/me", wrapper.UpdateMe)
+	router.POST(options.BaseURL+"/v1/me/password", wrapper.ChangePassword)
+	router.GET(options.BaseURL+"/v1/me/sessions", wrapper.ListSessions)
+	router.DELETE(options.BaseURL+"/v1/me/sessions/:id", wrapper.RevokeSession)
 }
 
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
@@ -819,44 +1218,58 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,
