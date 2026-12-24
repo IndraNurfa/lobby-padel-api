@@ -8,7 +8,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/IndraNurfa/lobby-padel-api/internal/audit"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/clock"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/db"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/outbox"
@@ -32,7 +31,11 @@ func TestAFailedPublishBacksOffAndReportsStuckEvents(t *testing.T) {
 	admin := d.Connect(t, d.AdminURL)
 	clk := clock.NewFake(time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC))
 	pub := &publisher{fail: errors.New("redis down")}
-	relay := outbox.NewRelay(store, pub, audit.NewSystemEvents(store, clk), clk)
+	var reports []int
+	relay := outbox.NewRelay(store, pub, func(_ context.Context, n int) error {
+		reports = append(reports, n)
+		return nil
+	}, clk)
 	if err := outbox.NewWriter(store, clk).Add(context.Background(), "x.happened", "x", uuid.New(), map[string]string{"id": "1"}); err != nil {
 		t.Fatal(err)
 	}
@@ -62,9 +65,8 @@ func TestAFailedPublishBacksOffAndReportsStuckEvents(t *testing.T) {
 	run(2)
 	clk.Advance(time.Second)
 	run(2)
-	const stuck = `SELECT count(*)::text FROM system_events WHERE type='OUTBOX_STUCK'`
-	if scalar(stuck) != "1" {
-		t.Errorf("stuck events = %s, want one, not one per pass", scalar(stuck))
+	if len(reports) != 1 || reports[0] != 1 {
+		t.Errorf("stuck reports = %v, want one, not one per pass", reports)
 	}
 
 	pub.fail = nil

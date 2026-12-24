@@ -99,7 +99,7 @@ func setup(t *testing.T) *env {
 	out := outbox.NewWriter(store, e.clk)
 	e.svc = notification.NewService(notification.Config{
 		Store: store, Outbox: out, Events: events, Mailer: e.mail, Clock: e.clk, Queue: client,
-		WebURL: "https://web.example.test",
+		WebURL:    "https://web.example.test",
 		Recipient: func(context.Context, uuid.UUID) (string, string, error) { return "dewi@example.test", "Dewi", nil },
 	})
 	e.svc.RegisterLoader("booking_reminder", func(context.Context, notification.Delivery) (string, notification.Data, error) {
@@ -108,10 +108,10 @@ func setup(t *testing.T) *env {
 
 	publisher := queue.NewPublisher(client)
 	publisher.Route(notification.EventEmailRequested, notification.EmailTask)
-	e.relay = outbox.NewRelay(store, publisher, events, e.clk)
+	e.relay = outbox.NewRelay(store, publisher, events.StuckOutbox, e.clk)
 
 	srv := queue.NewServer(opt, queue.ServerOptions{
-		Events: events, RetryDelay: func(int) time.Duration { return 0 }, Poll: 100 * time.Millisecond,
+		DeadLetter: events.DeadLetter, RetryDelay: func(int) time.Duration { return 0 }, Poll: 100 * time.Millisecond,
 	})
 	mux := asynq.NewServeMux()
 	e.svc.Register(mux)

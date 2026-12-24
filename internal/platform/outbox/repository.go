@@ -10,7 +10,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/IndraNurfa/lobby-padel-api/internal/audit"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/clock"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/db"
 )
@@ -64,18 +63,21 @@ const (
 	keepSent   = 30 * 24 * time.Hour
 )
 
+// StuckReporter is told how many events have been pending too long.
+type StuckReporter func(ctx context.Context, count int) error
+
 // Relay moves pending events to the queue.
 type Relay struct {
 	store     *db.Store
 	publisher Publisher
-	events    *audit.SystemEvents
+	stuck     StuckReporter
 	clock     clock.Clock
 	alerted   time.Time
 }
 
 // NewRelay returns a Relay. Run it from one goroutine at a time.
-func NewRelay(store *db.Store, p Publisher, events *audit.SystemEvents, clk clock.Clock) *Relay {
-	return &Relay{store: store, publisher: p, events: events, clock: clk}
+func NewRelay(store *db.Store, p Publisher, stuck StuckReporter, clk clock.Clock) *Relay {
+	return &Relay{store: store, publisher: p, stuck: stuck, clock: clk}
 }
 
 func backoff(attempts int) time.Duration {
@@ -124,7 +126,7 @@ func (r *Relay) Run(ctx context.Context) (int, error) {
 	return sent, r.reportStuck(ctx)
 }
 
-// reportStuck raises OUTBOX_STUCK at most once per stuckAfter.
+// reportStuck reports stuck events at most once per stuckAfter.
 func (r *Relay) reportStuck(ctx context.Context) error {
 	now := r.clock.Now()
 	if now.Sub(r.alerted) < stuckAfter {
@@ -137,7 +139,7 @@ func (r *Relay) reportStuck(ctx context.Context) error {
 		return err
 	}
 	r.alerted = now
-	return r.events.Record(ctx, audit.Error, audit.OutboxStuck, map[string]any{"count": n})
+	return r.stuck(ctx, n)
 }
 
 // Purge deletes events sent more than 30 days ago.

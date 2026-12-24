@@ -12,7 +12,6 @@ import (
 
 	"github.com/hibiken/asynq"
 
-	"github.com/IndraNurfa/lobby-padel-api/internal/audit"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/outbox"
 )
 
@@ -59,7 +58,8 @@ func (p *Publisher) Publish(ctx context.Context, e outbox.Event) error {
 
 // ServerOptions configures the worker. The zero values suit production.
 type ServerOptions struct {
-	Events     *audit.SystemEvents
+	// DeadLetter is told the type of a task that has no retries left.
+	DeadLetter func(ctx context.Context, taskType string) error
 	Log        *slog.Logger
 	RetryDelay func(retried int) time.Duration
 	Poll       time.Duration // how often due retries are picked up
@@ -75,7 +75,7 @@ func backoff(retried int) time.Duration {
 }
 
 // NewServer builds the Asynq server. When a task runs out of retries it is
-// archived and JOB_DEAD_LETTER is recorded.
+// archived and DeadLetter is called.
 func NewServer(redis asynq.RedisConnOpt, o ServerOptions) *asynq.Server {
 	if o.RetryDelay == nil {
 		o.RetryDelay = backoff
@@ -99,7 +99,7 @@ func NewServer(redis asynq.RedisConnOpt, o ServerOptions) *asynq.Server {
 			// The task context may already be over its deadline.
 			rctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			if rerr := o.Events.Record(rctx, audit.Error, audit.JobDeadLetter, map[string]any{"task": t.Type()}); rerr != nil {
+			if rerr := o.DeadLetter(rctx, t.Type()); rerr != nil {
 				o.Log.Error("could not record dead letter", "error", rerr.Error())
 			}
 		}),
