@@ -492,7 +492,7 @@ paths:
     post:
       operationId: changePassword
       tags: [account]
-      summary: Change the password
+      summary: Change the password and end every session
       security: [{bearerAuth: []}]
       requestBody:
         required: true
@@ -500,11 +500,8 @@ paths:
           application/json:
             schema: {$ref: "#/components/schemas/ChangePasswordRequest"}
       responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema: {$ref: "#/components/schemas/TokenPair"}
+        "204":
+          description: Changed. Every session has ended, so log in again
         default:
           $ref: "#/components/responses/Problem"
   /v1/me/sessions:
