@@ -65,6 +65,17 @@ func TestCreateAdminAndDevAccounts(t *testing.T) {
 	if count(`SELECT count(*) FROM users`) != 3 {
 		t.Error("boss, dev admin and dev player expected")
 	}
+	// Two walk-ins and one unpaid hold, once, through the real use cases.
+	for q, want := range map[string]int{
+		`SELECT count(*) FROM bookings WHERE kind='WALK_IN' AND status='CONFIRMED'`:       2,
+		`SELECT count(*) FROM bookings WHERE kind='ONLINE' AND status='PENDING_PAYMENT'`:  1,
+		`SELECT count(*) FROM court_claims`:                                               3,
+		`SELECT count(*) FROM ledger_entries WHERE entry_type='OFFLINE_PAYMENT_RECORDED'`: 2,
+	} {
+		if got := count(q); got != want {
+			t.Errorf("%s = %d, want %d", q, got, want)
+		}
+	}
 }
 
 func accountEnv(dbURL string) map[string]string {

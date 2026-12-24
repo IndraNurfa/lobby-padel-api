@@ -12,6 +12,7 @@ import (
 
 	"golang.org/x/term"
 
+	"github.com/IndraNurfa/lobby-padel-api/internal/app"
 	"github.com/IndraNurfa/lobby-padel-api/internal/audit"
 	"github.com/IndraNurfa/lobby-padel-api/internal/identity"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/clock"
@@ -92,7 +93,7 @@ func createAdmin(ctx context.Context, args []string, getenv func(string) string,
 }
 
 // devAccounts adds a development admin and player with random passwords,
-// printed once. Sample bookings arrive with booking (M6).
+// printed once, and sample bookings.
 func devAccounts(ctx context.Context, cfg *config.Config, out io.Writer) error {
 	svc, v, closeStore, err := accounts(ctx, cfg)
 	if err != nil {
@@ -119,5 +120,5 @@ func devAccounts(ctx context.Context, cfg *config.Config, out io.Writer) error {
 			return err
 		}
 	}
-	return nil
+	return app.SeedSampleBookings(ctx, cfg, "admin@lobbypadel.test", "player@lobbypadel.test", out)
 }
