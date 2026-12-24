@@ -44,6 +44,7 @@ type Result struct {
 	Remaining  int
 	RetryAfter time.Duration // time until the window resets (set when not allowed)
 	Degraded   bool          // Redis was unreachable and the rule failed open
+	FirstBlock bool          // this is the first refusal of the window
 }
 
 // Limiter checks rules against Redis.
@@ -98,7 +99,13 @@ func (l *Limiter) Check(ctx context.Context, r Rule, subject string) (Result, er
 	}
 	if n > int64(r.Limit) {
 		reset := time.Duration(win-now.Unix()%win) * time.Second
-		return Result{Allowed: false, RetryAfter: reset}, nil
+		return Result{Allowed: false, RetryAfter: reset, FirstBlock: n == int64(r.Limit)+1}, nil
 	}
 	return Result{Allowed: true, Remaining: r.Limit - int(n)}, nil
+}
+
+// Reset forgets the current window of subject, for example after a successful
+// login. It is best effort: the counter expires by itself.
+func (l *Limiter) Reset(ctx context.Context, r Rule, subject string) {
+	_ = l.rdb.Del(ctx, l.Key(r, subject, l.clock.Now())).Err()
 }
