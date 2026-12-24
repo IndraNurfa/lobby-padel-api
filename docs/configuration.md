@@ -37,6 +37,8 @@ For local work, copy `.env.example` to `.env` (git-ignored) and run `make run`.
 
 Key rotation: add the new key to the JSON map, switch the `*_ACTIVE_KID`, and keep the old key until nothing uses it (JWT: at least 10 minutes, longer than the access token lifetime; phone numbers: until `cli reencrypt-phones` has run).
 
+`ADMIN_PASSWORD` (optional) is read only by `cli create-admin`; without it the command asks at the terminal.
+
 ## Variables used only by tests
 
 | Variable | Meaning |
