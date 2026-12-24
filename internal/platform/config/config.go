@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/mail"
 	"net/netip"
 	"net/url"
 	"strconv"
@@ -73,6 +74,8 @@ type Config struct {
 	SMTPUser string
 	SMTPPass Secret
 	SMTPFrom string
+	// EmailDevAllowlist limits recipients outside production (lower-cased).
+	EmailDevAllowlist []string
 
 	WebBaseURL     string
 	OTLPEndpoint   string
@@ -117,6 +120,7 @@ func Load(role Role, getenv func(string) string) (*Config, error) {
 	c.SMTPUser = l.str("SMTP_USERNAME", true, "")
 	c.SMTPPass = NewSecret(l.str("SMTP_PASSWORD", true, ""))
 	c.SMTPFrom = l.str("SMTP_FROM", true, "")
+	c.EmailDevAllowlist = l.emails("EMAIL_DEV_ALLOWLIST")
 
 	c.WebBaseURL = l.httpURL("WEB_BASE_URL", true, "")
 	c.OTLPEndpoint = l.str("OTEL_EXPORTER_OTLP_ENDPOINT", false, "")
@@ -236,6 +240,24 @@ func (l *loader) cidrs(name string) []netip.Prefix {
 			return nil
 		}
 		out = append(out, p)
+	}
+	return out
+}
+
+// emails parses a comma-separated list of plain addresses. Values are never
+// echoed: they are personal data.
+func (l *loader) emails(name string) []string {
+	var out []string
+	for _, part := range strings.Split(l.get(name), ",") {
+		if part = strings.ToLower(strings.TrimSpace(part)); part == "" {
+			continue
+		}
+		a, err := mail.ParseAddress(part)
+		if err != nil || a.Address != part {
+			l.fail(name, "contains an invalid address")
+			return nil
+		}
+		out = append(out, part)
 	}
 	return out
 }

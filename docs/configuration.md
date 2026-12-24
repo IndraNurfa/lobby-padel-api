@@ -29,6 +29,7 @@ For local work, copy `.env.example` to `.env` (git-ignored) and run `make run`.
 | `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_FROM` | yes | | non-migrate | Google SMTP account and sender |
 | `SMTP_PORT` | yes | | non-migrate | 1 to 65535 |
 | `SMTP_PASSWORD` | yes | | non-migrate | Google App Password. Local env file only |
+| `EMAIL_DEV_ALLOWLIST` | no | empty (nothing is sent) | non-migrate | comma-separated addresses; only these receive mail when `APP_ENV` is not `production` |
 | `WEB_BASE_URL` | yes | | non-migrate | http or https URL, used for email links and the Midtrans finish URL |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | no | empty (tracing exports nothing) | non-migrate | http or https URL of the OTLP/HTTP collector |
 | `SWAGGER_ENABLED` | no | `false` | non-migrate | forced off when `APP_ENV=production` |
