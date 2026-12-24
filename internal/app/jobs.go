@@ -62,6 +62,7 @@ func newJobDeps(ctx context.Context, cfg *config.Config, name string) (*jobDeps,
 
 	clk := clock.System{}
 	d := &jobDeps{store: store, redis: opt, client: asynq.NewClient(opt), events: audit.NewSystemEvents(store, clk)}
+	accounts := identity.New(identity.Config{Store: store})
 	smtp := notification.NewSMTP(notification.SMTPOptions{
 		Host: cfg.SMTPHost, Port: cfg.SMTPPort, Username: cfg.SMTPUser,
 		Password: cfg.SMTPPass.Reveal(), From: cfg.SMTPFrom,
@@ -69,11 +70,10 @@ func newJobDeps(ctx context.Context, cfg *config.Config, name string) (*jobDeps,
 	d.mail = notification.NewService(notification.Config{
 		Store: store, Outbox: outbox.NewWriter(store, clk), Events: d.events, Clock: clk, Queue: d.client,
 		Mailer: notification.Guard(smtp, cfg.Env == config.EnvProduction, cfg.EmailDevAllowlist),
-		WebURL: cfg.WebBaseURL,
+		WebURL: cfg.WebBaseURL, Recipient: accounts.Recipient,
 	})
 	// Each feature that requests an email provides its data; booking and
 	// payment templates arrive with those features.
-	accounts := identity.New(identity.Config{Store: store})
 	d.mail.RegisterLoader("already_registered", func(ctx context.Context, n notification.Delivery) (string, notification.Data, error) {
 		if n.UserID == nil {
 			return "", nil, notification.ErrPermanent

@@ -50,6 +50,8 @@ type harness struct {
 	venue  uuid.UUID
 	admin  uuid.UUID
 	courts []string // ids of Court 1..4
+	ids    testIdentity
+	env    map[string]string // to start other roles on the same data
 }
 
 func wib(day, hour int) time.Time { return time.Date(2026, 12, day, hour, 0, 0, 0, clock.Jakarta) }
@@ -67,15 +69,17 @@ func newHarness(t *testing.T, authn ...auth.Authenticator) *harness {
 	h.exec(`INSERT INTO users (id, venue_id, email, full_name, password_hash, role, status)
 		VALUES ($1,$2,'admin@example.test','Admin','x','ADMIN','ACTIVE')`, h.admin, h.venue)
 
-	var a auth.Authenticator = testIdentity{
+	h.ids = testIdentity{
 		"admin":  {UserID: h.admin, VenueID: h.venue, Role: auth.RoleAdmin, Status: auth.StatusActive},
 		"player": {UserID: uuid.New(), Role: auth.RolePlayer, Status: auth.StatusActive},
 	}
+	var a auth.Authenticator = h.ids
 	if len(authn) > 0 {
 		a = authn[0]
 	}
 	mr := miniredis.RunT(t)
-	h.a, err = NewAPI(context.Background(), load(t, env(d.AppURL, "redis://"+mr.Addr()+"/0")),
+	h.env = env(d.AppURL, "redis://"+mr.Addr()+"/0")
+	h.a, err = NewAPI(context.Background(), load(t, h.env),
 		testLogger(&bytes.Buffer{}), "test", WithClock(h.clk), WithAuthenticator(a))
 	if err != nil {
 		t.Fatal(err)
