@@ -43,6 +43,7 @@ type API struct {
 	metLn    net.Listener
 	Router   *gin.Engine
 	Identity *identity.Service
+	Bookings *booking.Service
 	closeOne func()
 }
 
@@ -106,14 +107,15 @@ func NewAPI(ctx context.Context, cfg *config.Config, log *slog.Logger, version s
 		Tracing: []gin.HandlerFunc{tracing.Middleware("api"), tracing.Bridge(httpx.ID)},
 	})
 	router.Use(httpMetrics.Middleware())
-	claims := booking.NewClaims(store, o.clock)
-	venues := venue.NewService(store, claims, o.clock)
-	accounts, queueClient, err := newIdentity(cfg, store, rdb, o.clock)
+	ident, err := newIdentity(cfg, store, rdb, o.clock)
 	if err != nil {
 		_ = rdb.Close()
 		_ = store.Close()
 		return nil, fmt.Errorf("start: %w", err)
 	}
+	accounts, queueClient := ident.accounts, ident.queue
+	claims, venues, bookings := newBooking(bookingDeps{store: store, clock: o.clock, emails: ident.mail,
+		users: accounts, phones: ident.phones, limiter: ident.limiter})
 	if o.authn == nil {
 		o.authn = identity.Authenticator{S: accounts}
 	}
@@ -125,12 +127,12 @@ func NewAPI(ctx context.Context, cfg *config.Config, log *slog.Logger, version s
 		)},
 		venueHandler:   venue.NewHandler(venues),
 		accountHandler: identity.NewHandler(accounts),
-		bookingHandler: booking.NewHandler(booking.NewAvailability(venues, claims, o.clock)),
+		bookingHandler: booking.NewHandler(booking.NewAvailability(venues, claims, o.clock), bookings),
 	}, api.GinServerOptions{ErrorHandler: func(c *gin.Context, _ error, _ int) {
 		httpx.Fail(c, problem.New(problem.BadRequest, "A request parameter is missing or malformed."))
 	}})
 
-	a := &API{log: log, cfg: cfg, store: store, redis: rdb, Router: router, Identity: accounts}
+	a := &API{log: log, cfg: cfg, store: store, redis: rdb, Router: router, Identity: accounts, Bookings: bookings}
 	a.closeOne = func() {
 		// Flush spans before the pools close; bounded so shutdown cannot hang.
 		fctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

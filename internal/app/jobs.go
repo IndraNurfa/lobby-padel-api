@@ -6,10 +6,12 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/hibiken/asynq"
 
 	"github.com/IndraNurfa/lobby-padel-api/db/migrations"
 	"github.com/IndraNurfa/lobby-padel-api/internal/audit"
+	"github.com/IndraNurfa/lobby-padel-api/internal/booking"
 	"github.com/IndraNurfa/lobby-padel-api/internal/identity"
 	"github.com/IndraNurfa/lobby-padel-api/internal/notification"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/clock"
@@ -30,6 +32,10 @@ type jobDeps struct {
 	client *asynq.Client
 	events *audit.SystemEvents
 	mail   *notification.Service
+	clock  clock.Clock
+	// recipient addresses the verification and reset emails.
+	recipient func(ctx context.Context, userID uuid.UUID) (email, name string, err error)
+	bookings  *booking.Service
 }
 
 func (d *jobDeps) close() {
@@ -61,8 +67,9 @@ func newJobDeps(ctx context.Context, cfg *config.Config, name string) (*jobDeps,
 	}
 
 	clk := clock.System{}
-	d := &jobDeps{store: store, redis: opt, client: asynq.NewClient(opt), events: audit.NewSystemEvents(store, clk)}
+	d := &jobDeps{store: store, redis: opt, client: asynq.NewClient(opt), events: audit.NewSystemEvents(store, clk), clock: clk}
 	accounts := identity.New(identity.Config{Store: store})
+	d.recipient = accounts.Recipient
 	smtp := notification.NewSMTP(notification.SMTPOptions{
 		Host: cfg.SMTPHost, Port: cfg.SMTPPort, Username: cfg.SMTPUser,
 		Password: cfg.SMTPPass.Reveal(), From: cfg.SMTPFrom,
@@ -70,10 +77,12 @@ func newJobDeps(ctx context.Context, cfg *config.Config, name string) (*jobDeps,
 	d.mail = notification.NewService(notification.Config{
 		Store: store, Outbox: outbox.NewWriter(store, clk), Events: d.events, Clock: clk, Queue: d.client,
 		Mailer: notification.Guard(smtp, cfg.Env == config.EnvProduction, cfg.EmailDevAllowlist),
-		WebURL: cfg.WebBaseURL, Recipient: accounts.Recipient,
+		WebURL: cfg.WebBaseURL, Recipient: d.recipient,
 	})
-	// Each feature that requests an email provides its data; booking and
-	// payment templates arrive with those features.
+	// Each feature that requests an email provides its data; the payment
+	// templates arrive with those features.
+	_, _, d.bookings = newBooking(bookingDeps{store: store, clock: clk, emails: d.mail})
+	bookingEmails(d.mail, d.bookings, accounts, cfg.WebBaseURL)
 	d.mail.RegisterLoader("already_registered", func(ctx context.Context, n notification.Delivery) (string, notification.Data, error) {
 		if n.UserID == nil {
 			return "", nil, notification.ErrPermanent
@@ -141,7 +150,12 @@ func NewScheduler(ctx context.Context, cfg *config.Config, log *slog.Logger) (*S
 			log.Error("could not record loop failure", "error", err.Error())
 		}
 	})
-	// Hold expiry, reconciliation and reminders join with booking and payments.
+	// Reconciliation joins with payments.
+	s.Add(scheduler.Every("expire_holds", time.Minute, func(ctx context.Context) error {
+		_, err := d.bookings.ExpireHolds(ctx)
+		return err
+	}))
+	s.Add(scheduler.Every("send_reminders", 15*time.Minute, d.bookings.SendReminders))
 	s.Add(scheduler.Every("relay_outbox", 2*time.Second, func(ctx context.Context) error {
 		_, err := relay.Run(ctx)
 		return err
