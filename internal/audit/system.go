@@ -17,6 +17,11 @@ const (
 	EmailQuotaHigh      = "EMAIL_QUOTA_HIGH"
 	SchedulerLoopFailed = "SCHEDULER_LOOP_FAILED"
 	SystemEventsPurged  = "SYSTEM_EVENTS_PURGED"
+
+	RateLimitLockout       = "RATE_LIMIT_LOCKOUT"
+	LoginFailuresSpike     = "LOGIN_FAILURES_SPIKE"
+	RefreshReuseDetected   = "REFRESH_REUSE_DETECTED"
+	PasswordResetCompleted = "PASSWORD_RESET_COMPLETED"
 )
 
 // DeadLetter records a task that ran out of retries.
