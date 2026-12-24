@@ -72,3 +72,15 @@ func TestCancellationSaysWhetherMoneyIsOwed(t *testing.T) {
 		t.Errorf("refund wording:\n%s\n%s", owed.Text, none.Text)
 	}
 }
+
+// Until refunds exist (M8) a cancellation has no amount, and must not claim
+// that nothing is refunded.
+func TestCancellationWithoutRefundOutcome(t *testing.T) {
+	m, err := Render(BookingCancelled{Booking: Booking{Name: "Dewi", Court: "Court 1"}, CancelledBy: "you"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(m.Text, "Refund") || strings.Contains(m.HTML, "Refund") {
+		t.Errorf("unexpected refund line: %s", m.Text)
+	}
+}
