@@ -79,3 +79,15 @@ func TestEmailTestRefusesAnAddressOutsideTheAllowList(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+// Testing the mail account needs the mail settings only, not the database,
+// Redis, keys or Midtrans.
+func TestEmailTestNeedsOnlyMailSettings(t *testing.T) {
+	env := map[string]string{"APP_ENV": "development", "SMTP_HOST": "smtp.invalid", "SMTP_PORT": "587",
+		"SMTP_USERNAME": "u", "SMTP_PASSWORD": "p", "SMTP_FROM": "a@example.test"}
+	err := run(context.Background(), []string{"email-test", "--to", "stranger@example.test"},
+		func(k string) string { return env[k] }, &bytes.Buffer{})
+	if err == nil || !strings.Contains(err.Error(), "EMAIL_DEV_ALLOWLIST") {
+		t.Errorf("err = %v, want the allow-list refusal", err)
+	}
+}

@@ -24,6 +24,8 @@ const (
 	RoleScheduler Role = "scheduler"
 	RoleMigrate   Role = "migrate"
 	RoleCLI       Role = "cli"
+	// RoleMail is `cli email-test`: the SMTP settings and nothing else.
+	RoleMail Role = "mail"
 )
 
 // Env is the deployment environment.
@@ -90,7 +92,7 @@ func Load(role Role, getenv func(string) string) (*Config, error) {
 	c := &Config{Role: role}
 
 	switch role {
-	case RoleAPI, RoleWorker, RoleScheduler, RoleMigrate, RoleCLI:
+	case RoleAPI, RoleWorker, RoleScheduler, RoleMigrate, RoleCLI, RoleMail:
 	default:
 		return nil, fmt.Errorf("config: unknown role %q", role)
 	}
@@ -100,6 +102,12 @@ func Load(role Role, getenv func(string) string) (*Config, error) {
 
 	if role == RoleMigrate {
 		c.MigrateDatabaseURL = l.urlSecret("MIGRATE_DATABASE_URL", "postgres", "postgresql")
+		return c, l.err()
+	}
+
+	if role == RoleMail {
+		l.mail(c)
+		c.WebBaseURL = l.httpURL("WEB_BASE_URL", false, "http://localhost:3000")
 		return c, l.err()
 	}
 
@@ -115,12 +123,7 @@ func Load(role Role, getenv func(string) string) (*Config, error) {
 	c.MidtransClientKey = l.str("MIDTRANS_CLIENT_KEY", true, "")
 	c.MidtransBase = l.httpURL("MIDTRANS_BASE_URL", false, "https://app.sandbox.midtrans.com")
 
-	c.SMTPHost = l.str("SMTP_HOST", true, "")
-	c.SMTPPort = l.port("SMTP_PORT")
-	c.SMTPUser = l.str("SMTP_USERNAME", true, "")
-	c.SMTPPass = NewSecret(l.str("SMTP_PASSWORD", true, ""))
-	c.SMTPFrom = l.str("SMTP_FROM", true, "")
-	c.EmailDevAllowlist = l.emails("EMAIL_DEV_ALLOWLIST")
+	l.mail(c)
 
 	c.WebBaseURL = l.httpURL("WEB_BASE_URL", true, "")
 	c.OTLPEndpoint = l.str("OTEL_EXPORTER_OTLP_ENDPOINT", false, "")
@@ -242,6 +245,16 @@ func (l *loader) cidrs(name string) []netip.Prefix {
 		out = append(out, p)
 	}
 	return out
+}
+
+// mail reads the SMTP settings and the development allow-list.
+func (l *loader) mail(c *Config) {
+	c.SMTPHost = l.str("SMTP_HOST", true, "")
+	c.SMTPPort = l.port("SMTP_PORT")
+	c.SMTPUser = l.str("SMTP_USERNAME", true, "")
+	c.SMTPPass = NewSecret(l.str("SMTP_PASSWORD", true, ""))
+	c.SMTPFrom = l.str("SMTP_FROM", true, "")
+	c.EmailDevAllowlist = l.emails("EMAIL_DEV_ALLOWLIST")
 }
 
 // emails parses a comma-separated list of plain addresses. Values are never

@@ -62,7 +62,7 @@ func emailTest(ctx context.Context, args []string, getenv func(string) string, o
 	if err := fs.Parse(args); err != nil || *to == "" {
 		return errors.New("usage: cli email-test --to <address> [--template name]")
 	}
-	cfg, err := config.Load(config.RoleCLI, getenv)
+	cfg, err := config.Load(config.RoleMail, getenv)
 	if err != nil {
 		return err
 	}
