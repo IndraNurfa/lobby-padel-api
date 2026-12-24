@@ -68,8 +68,8 @@ func newHarness(t *testing.T, authn ...auth.Authenticator) *harness {
 		VALUES ($1,$2,'admin@example.test','Admin','x','ADMIN','ACTIVE')`, h.admin, h.venue)
 
 	var a auth.Authenticator = testIdentity{
-		"admin":  {UserID: h.admin, VenueID: h.venue, Role: auth.RoleAdmin},
-		"player": {UserID: uuid.New(), Role: "PLAYER"},
+		"admin":  {UserID: h.admin, VenueID: h.venue, Role: auth.RoleAdmin, Status: auth.StatusActive},
+		"player": {UserID: uuid.New(), Role: auth.RolePlayer, Status: auth.StatusActive},
 	}
 	if len(authn) > 0 {
 		a = authn[0]

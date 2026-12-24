@@ -17,6 +17,7 @@ import (
 	"github.com/IndraNurfa/lobby-padel-api/db/migrations"
 	"github.com/IndraNurfa/lobby-padel-api/internal/api"
 	"github.com/IndraNurfa/lobby-padel-api/internal/booking"
+	"github.com/IndraNurfa/lobby-padel-api/internal/identity"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/auth"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/clock"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/config"
@@ -41,6 +42,7 @@ type API struct {
 	metSrv   *http.Server
 	metLn    net.Listener
 	Router   *gin.Engine
+	Identity *identity.Service
 	closeOne func()
 }
 
@@ -55,8 +57,7 @@ type options struct {
 // WithClock sets the source of "now".
 func WithClock(c clock.Clock) Option { return func(o *options) { o.clock = c } }
 
-// WithAuthenticator sets the identity provider. Without one every admin route
-// answers 401; the identity module supplies it in M5.
+// WithAuthenticator replaces the identity module, for tests of other modules.
 func WithAuthenticator(a auth.Authenticator) Option { return func(o *options) { o.authn = a } }
 
 // NewAPI connects to PostgreSQL and Redis, checks the schema version, binds
@@ -107,24 +108,35 @@ func NewAPI(ctx context.Context, cfg *config.Config, log *slog.Logger, version s
 	router.Use(httpMetrics.Middleware())
 	claims := booking.NewClaims(store, o.clock)
 	venues := venue.NewService(store, claims, o.clock)
-	router.Use(auth.RequireAdmin("/v1/admin/", o.authn))
+	accounts, queueClient, err := newIdentity(cfg, store, rdb, o.clock)
+	if err != nil {
+		_ = rdb.Close()
+		_ = store.Close()
+		return nil, fmt.Errorf("start: %w", err)
+	}
+	if o.authn == nil {
+		o.authn = identity.Authenticator{S: accounts}
+	}
+	router.Use(auth.Guard(audience, o.authn))
 	api.RegisterHandlersWithOptions(router, handlers{
 		Ops: api.Ops{Ready: httpx.Readyz(
 			httpx.Check{Name: "postgres", Fn: store.Ping},
 			httpx.Check{Name: "redis", Fn: func(ctx context.Context) error { return redisx.Ping(ctx, rdb) }},
 		)},
 		venueHandler:   venue.NewHandler(venues),
+		accountHandler: identity.NewHandler(accounts),
 		bookingHandler: booking.NewHandler(booking.NewAvailability(venues, claims, o.clock)),
 	}, api.GinServerOptions{ErrorHandler: func(c *gin.Context, _ error, _ int) {
 		httpx.Fail(c, problem.New(problem.BadRequest, "A request parameter is missing or malformed."))
 	}})
 
-	a := &API{log: log, cfg: cfg, store: store, redis: rdb, Router: router}
+	a := &API{log: log, cfg: cfg, store: store, redis: rdb, Router: router, Identity: accounts}
 	a.closeOne = func() {
 		// Flush spans before the pools close; bounded so shutdown cannot hang.
 		fctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		_ = shutdownTracing(fctx)
+		_ = queueClient.Close()
 		_ = rdb.Close()
 		_ = store.Close()
 	}
@@ -149,6 +161,7 @@ func NewAPI(ctx context.Context, cfg *config.Config, log *slog.Logger, version s
 type (
 	venueHandler   = venue.Handler
 	bookingHandler = booking.Handler
+	accountHandler = identity.Handler
 )
 
 // handlers joins the module handlers into the generated server interface.
@@ -156,6 +169,7 @@ type handlers struct {
 	api.Ops
 	venueHandler
 	bookingHandler
+	accountHandler
 }
 
 var _ api.ServerInterface = handlers{}

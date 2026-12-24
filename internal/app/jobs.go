@@ -10,6 +10,7 @@ import (
 
 	"github.com/IndraNurfa/lobby-padel-api/db/migrations"
 	"github.com/IndraNurfa/lobby-padel-api/internal/audit"
+	"github.com/IndraNurfa/lobby-padel-api/internal/identity"
 	"github.com/IndraNurfa/lobby-padel-api/internal/notification"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/clock"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/config"
@@ -69,8 +70,20 @@ func newJobDeps(ctx context.Context, cfg *config.Config, name string) (*jobDeps,
 		Store: store, Outbox: outbox.NewWriter(store, clk), Events: d.events, Clock: clk, Queue: d.client,
 		Mailer: notification.Guard(smtp, cfg.Env == config.EnvProduction, cfg.EmailDevAllowlist),
 		WebURL: cfg.WebBaseURL,
-		// Recipient and the template loaders arrive with the features that
-		// request email (M5 onwards).
+	})
+	// Each feature that requests an email provides its data; booking and
+	// payment templates arrive with those features.
+	accounts := identity.New(identity.Config{Store: store})
+	d.mail.RegisterLoader("already_registered", func(ctx context.Context, n notification.Delivery) (string, notification.Data, error) {
+		if n.UserID == nil {
+			return "", nil, notification.ErrPermanent
+		}
+		email, name, err := accounts.Recipient(ctx, *n.UserID)
+		if err != nil {
+			return "", nil, err
+		}
+		return email, notification.AlreadyRegistered{Name: name,
+			LoginLink: cfg.WebBaseURL + "/login", ResetLink: cfg.WebBaseURL + "/forgot-password"}, nil
 	})
 	return d, nil
 }
