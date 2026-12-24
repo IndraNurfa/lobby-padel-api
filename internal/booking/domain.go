@@ -25,8 +25,8 @@ type Kind string
 
 // The kinds.
 const (
-	Online Kind = "ONLINE"
-	WalkIn Kind = "WALK_IN"
+	Online     Kind = "ONLINE"
+	KindWalkIn Kind = "WALK_IN"
 )
 
 // Actor is who changes a booking.
@@ -70,7 +70,7 @@ func checkTransition(c Change) error {
 			return nil
 		}
 	case Confirmed:
-		if c.From == None && c.Actor == ActorAdmin && c.Kind == WalkIn {
+		if c.From == None && c.Actor == ActorAdmin && c.Kind == KindWalkIn {
 			return nil
 		}
 		if c.From == PendingPayment && c.Kind == Online && (c.Actor == ActorWebhook || c.Actor == ActorSystem) &&
@@ -86,7 +86,7 @@ func checkTransition(c Change) error {
 		return problem.New(problem.BookingNotPayable, "This booking cannot expire.")
 	case Cancelled:
 		switch {
-		case c.Kind == WalkIn:
+		case c.Kind == KindWalkIn:
 			return problem.New(problem.BookingNotCancellable, "Walk-in bookings cannot be cancelled.")
 		case c.Actor != ActorPlayer && c.Actor != ActorAdmin:
 		case c.From == PendingPayment:

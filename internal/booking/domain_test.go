@@ -32,7 +32,7 @@ func TestTransitionTable(t *testing.T) {
 	}
 	allowed := map[row]bool{
 		{None, PendingPayment, ActorPlayer, Online}:       true,
-		{None, Confirmed, ActorAdmin, WalkIn}:             true,
+		{None, Confirmed, ActorAdmin, KindWalkIn}:         true,
 		{PendingPayment, Confirmed, ActorWebhook, Online}: true,
 		{PendingPayment, Confirmed, ActorSystem, Online}:  true,
 		{PendingPayment, Expired, ActorSystem, Online}:    true,
@@ -45,7 +45,7 @@ func TestTransitionTable(t *testing.T) {
 	for _, from := range statuses {
 		for _, to := range statuses {
 			for _, actor := range []Actor{ActorPlayer, ActorAdmin, ActorSystem, ActorWebhook} {
-				for _, kind := range []Kind{Online, WalkIn} {
+				for _, kind := range []Kind{Online, KindWalkIn} {
 					// Times that satisfy the condition of every row.
 					hold := now.Add(time.Hour)
 					if to == Expired {
@@ -69,7 +69,7 @@ func TestTransitionConditions(t *testing.T) {
 		c    Change
 		want problem.Code
 	}{
-		{"walk-in cannot be cancelled", Change{From: Confirmed, To: Cancelled, Actor: ActorAdmin, Kind: WalkIn, StartsAt: future}, problem.BookingNotCancellable},
+		{"walk-in cannot be cancelled", Change{From: Confirmed, To: Cancelled, Actor: ActorAdmin, Kind: KindWalkIn, StartsAt: future}, problem.BookingNotCancellable},
 		{"cancelled stays cancelled", Change{From: Cancelled, To: Cancelled, Actor: ActorPlayer, Kind: Online, StartsAt: future}, problem.BookingNotCancellable},
 		{"expired cannot be cancelled", Change{From: Expired, To: Cancelled, Actor: ActorPlayer, Kind: Online, StartsAt: future}, problem.BookingNotCancellable},
 		{"started booking", Change{From: Confirmed, To: Cancelled, Actor: ActorAdmin, Kind: Online, StartsAt: now}, problem.BookingStarted},
