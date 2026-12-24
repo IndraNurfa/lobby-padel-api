@@ -106,3 +106,8 @@ func (s *Service) Recipient(ctx context.Context, userID uuid.UUID) (email, name 
 	u, err := s.Profile(ctx, userID)
 	return u.Email, u.FullName, err
 }
+
+// LockUser serialises work done for one user inside the caller's transaction.
+func (s *Service) LockUser(ctx context.Context, userID uuid.UUID) error {
+	return s.repo.lockUser(ctx, userID)
+}

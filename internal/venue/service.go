@@ -115,6 +115,17 @@ func (s *Service) BookableCourt(ctx context.Context, venueID, id uuid.UUID) (Cou
 	return c, err
 }
 
+// AllCourts lists every court of a venue, including inactive ones, to name the
+// courts of existing bookings.
+func (s *Service) AllCourts(ctx context.Context, venueID uuid.UUID) (map[uuid.UUID]Court, error) {
+	list, _, err := s.repo.courts(ctx, venueID, false, 1000, 0)
+	out := make(map[uuid.UUID]Court, len(list))
+	for _, c := range list {
+		out[c.ID] = c
+	}
+	return out, err
+}
+
 // Courts lists every court, for admins.
 func (s *Service) Courts(ctx context.Context, p httpx.Page) ([]Court, int, error) {
 	return s.repo.courts(ctx, auth.FromContext(ctx).VenueID, false, p.Size, p.Offset())

@@ -67,6 +67,12 @@ func (a Access) Allows(role, status string) bool {
 
 type key struct{}
 
+// WithIdentity returns a context carrying the caller. Guard uses it for
+// requests; commands that act as a user use it too.
+func WithIdentity(ctx context.Context, id Identity) context.Context {
+	return context.WithValue(ctx, key{}, id)
+}
+
 // FromContext returns the identity of a guarded request.
 func FromContext(ctx context.Context) Identity {
 	id, _ := ctx.Value(key{}).(Identity)
@@ -111,6 +117,6 @@ func Guard(audience func(method, route string) (Access, bool), authn Authenticat
 			httpx.Fail(c, problem.New(problem.Forbidden, "You do not have access to this."))
 			return
 		}
-		c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), key{}, id))
+		c.Request = c.Request.WithContext(WithIdentity(c.Request.Context(), id))
 	}
 }

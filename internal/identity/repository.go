@@ -217,3 +217,9 @@ func (r repository) useRefresh(ctx context.Context, session, replacement uuid.UU
 		WHERE session_id = ? AND used_at IS NULL AND id <> ?`, now, replacement, session, replacement)
 	return err
 }
+
+// lockUser holds the user row until the transaction ends. NO KEY UPDATE lets
+// rows that reference the user still be inserted meanwhile.
+func (r repository) lockUser(ctx context.Context, id uuid.UUID) error {
+	return r.store.Conn(ctx).Exec(`SELECT 1 FROM users WHERE id = ? FOR NO KEY UPDATE`, id).Error
+}
