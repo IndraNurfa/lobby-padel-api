@@ -1,0 +1,5 @@
+{{define "content"}}We did not receive payment in time, so this hold has expired.
+
+{{.Court}}, {{date .Start}}, {{hour .Start}}-{{hour .End}} WIB
+
+Book again: {{.RebookLink}}{{end}}

@@ -1,0 +1,6 @@
+{{define "content"}}Your booking is confirmed.
+
+{{.Court}}, {{date .Start}}, {{hour .Start}}-{{hour .End}} WIB
+Total: {{money .Total}}
+
+View booking: {{.Link}}{{end}}

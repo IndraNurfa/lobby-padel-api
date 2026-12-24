@@ -1,0 +1,5 @@
+{{define "content"}}A reminder of your booking:
+
+{{.Court}}, {{date .Start}}, {{hour .Start}}-{{hour .End}} WIB
+
+See you at {{venue}}.{{end}}

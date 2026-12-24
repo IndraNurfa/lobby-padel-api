@@ -2,6 +2,8 @@
 //
 //	cli seed --profile init   create the venue, hours, court types and courts
 //	cli seed --profile dev    development data (arrives with identity in M5)
+//	cli email-preview <template> [--out dir]   render a template with sample data
+//	cli email-test --to <address>              send one sample email over SMTP
 package main
 
 import (
@@ -28,8 +30,13 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, getenv func(string) string, out io.Writer) error {
-	if len(args) == 0 || args[0] != "seed" {
-		return errors.New("usage: cli seed --profile init|dev")
+	switch {
+	case len(args) > 0 && args[0] == "email-preview":
+		return emailPreview(args[1:], getenv, out)
+	case len(args) > 0 && args[0] == "email-test":
+		return emailTest(ctx, args[1:], getenv, out)
+	case len(args) == 0 || args[0] != "seed":
+		return errors.New("usage: cli seed --profile init|dev | email-preview <template> | email-test --to <address>")
 	}
 	fs := flag.NewFlagSet("seed", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)

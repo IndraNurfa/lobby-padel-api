@@ -1,0 +1,1 @@
+{{define "content"}}<p>Your booking is confirmed.</p><p><strong>{{.Court}}, {{date .Start}}, {{hour .Start}}-{{hour .End}} WIB</strong></p><p>Total: {{money .Total}}</p><p><a href="{{.Link}}">View booking</a></p>{{end}}

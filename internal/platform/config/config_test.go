@@ -251,3 +251,40 @@ func TestUnknownRole(t *testing.T) {
 		t.Fatal("unknown role must fail")
 	}
 }
+
+func TestEmailAllowList(t *testing.T) {
+	env := func(v string) func(string) string {
+		return func(k string) string {
+			switch k {
+			case "APP_ENV":
+				return "test"
+			case "EMAIL_DEV_ALLOWLIST":
+				return v
+			}
+			return ""
+		}
+	}
+	// The other required variables are missing here; only the list matters.
+	c := &loader{get: env(" A@example.test, b+x@example.test ,")}
+	got := c.emails("EMAIL_DEV_ALLOWLIST")
+	if len(c.errs) != 0 || len(got) != 2 || got[0] != "a@example.test" || got[1] != "b+x@example.test" {
+		t.Errorf("list = %q, errs %v", got, c.errs)
+	}
+	for _, bad := range []string{"@example.test", "Dewi <d@example.test>", "nope"} {
+		c := &loader{get: env(bad)}
+		c.emails("EMAIL_DEV_ALLOWLIST")
+		if len(c.errs) != 1 || strings.Contains(c.errs[0].Error(), bad) {
+			t.Errorf("%q: errs = %v (values must not be echoed)", bad, c.errs)
+		}
+	}
+}
+
+// Port 465 expects TLS from the first byte; the mailer only does STARTTLS.
+func TestSMTPPort465IsRefusedWithAReason(t *testing.T) {
+	vars := map[string]string{"APP_ENV": "development", "SMTP_HOST": "smtp.example.test", "SMTP_PORT": "465",
+		"SMTP_USERNAME": "u", "SMTP_PASSWORD": "p", "SMTP_FROM": "a@example.test"}
+	_, err := Load(RoleMail, func(k string) string { return vars[k] })
+	if err == nil || !strings.Contains(err.Error(), "587") {
+		t.Errorf("err = %v", err)
+	}
+}

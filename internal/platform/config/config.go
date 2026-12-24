@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/mail"
 	"net/netip"
 	"net/url"
 	"strconv"
@@ -23,6 +24,8 @@ const (
 	RoleScheduler Role = "scheduler"
 	RoleMigrate   Role = "migrate"
 	RoleCLI       Role = "cli"
+	// RoleMail is `cli email-test`: the SMTP settings and nothing else.
+	RoleMail Role = "mail"
 )
 
 // Env is the deployment environment.
@@ -73,6 +76,8 @@ type Config struct {
 	SMTPUser string
 	SMTPPass Secret
 	SMTPFrom string
+	// EmailDevAllowlist limits recipients outside production (lower-cased).
+	EmailDevAllowlist []string
 
 	WebBaseURL     string
 	OTLPEndpoint   string
@@ -87,7 +92,7 @@ func Load(role Role, getenv func(string) string) (*Config, error) {
 	c := &Config{Role: role}
 
 	switch role {
-	case RoleAPI, RoleWorker, RoleScheduler, RoleMigrate, RoleCLI:
+	case RoleAPI, RoleWorker, RoleScheduler, RoleMigrate, RoleCLI, RoleMail:
 	default:
 		return nil, fmt.Errorf("config: unknown role %q", role)
 	}
@@ -97,6 +102,12 @@ func Load(role Role, getenv func(string) string) (*Config, error) {
 
 	if role == RoleMigrate {
 		c.MigrateDatabaseURL = l.urlSecret("MIGRATE_DATABASE_URL", "postgres", "postgresql")
+		return c, l.err()
+	}
+
+	if role == RoleMail {
+		l.mail(c)
+		c.WebBaseURL = l.httpURL("WEB_BASE_URL", false, "http://localhost:3000")
 		return c, l.err()
 	}
 
@@ -112,11 +123,7 @@ func Load(role Role, getenv func(string) string) (*Config, error) {
 	c.MidtransClientKey = l.str("MIDTRANS_CLIENT_KEY", true, "")
 	c.MidtransBase = l.httpURL("MIDTRANS_BASE_URL", false, "https://app.sandbox.midtrans.com")
 
-	c.SMTPHost = l.str("SMTP_HOST", true, "")
-	c.SMTPPort = l.port("SMTP_PORT")
-	c.SMTPUser = l.str("SMTP_USERNAME", true, "")
-	c.SMTPPass = NewSecret(l.str("SMTP_PASSWORD", true, ""))
-	c.SMTPFrom = l.str("SMTP_FROM", true, "")
+	l.mail(c)
 
 	c.WebBaseURL = l.httpURL("WEB_BASE_URL", true, "")
 	c.OTLPEndpoint = l.str("OTEL_EXPORTER_OTLP_ENDPOINT", false, "")
@@ -236,6 +243,37 @@ func (l *loader) cidrs(name string) []netip.Prefix {
 			return nil
 		}
 		out = append(out, p)
+	}
+	return out
+}
+
+// mail reads the SMTP settings and the development allow-list.
+func (l *loader) mail(c *Config) {
+	c.SMTPHost = l.str("SMTP_HOST", true, "")
+	c.SMTPPort = l.port("SMTP_PORT")
+	if c.SMTPPort == 465 {
+		l.fail("SMTP_PORT", "465 is not supported, use 587 (STARTTLS)")
+	}
+	c.SMTPUser = l.str("SMTP_USERNAME", true, "")
+	c.SMTPPass = NewSecret(l.str("SMTP_PASSWORD", true, ""))
+	c.SMTPFrom = l.str("SMTP_FROM", true, "")
+	c.EmailDevAllowlist = l.emails("EMAIL_DEV_ALLOWLIST")
+}
+
+// emails parses a comma-separated list of plain addresses. Values are never
+// echoed: they are personal data.
+func (l *loader) emails(name string) []string {
+	var out []string
+	for _, part := range strings.Split(l.get(name), ",") {
+		if part = strings.ToLower(strings.TrimSpace(part)); part == "" {
+			continue
+		}
+		a, err := mail.ParseAddress(part)
+		if err != nil || a.Address != part {
+			l.fail(name, "contains an invalid address")
+			return nil
+		}
+		out = append(out, part)
 	}
 	return out
 }

@@ -1,0 +1,4 @@
+{{define "content"}}Someone tried to register with your email address, which already has an account.
+
+Log in: {{.LoginLink}}
+Reset your password: {{.ResetLink}}{{end}}

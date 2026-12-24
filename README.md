@@ -48,6 +48,10 @@ After editing `api/openapi.yaml`, run `make generate` and commit the result; CI 
 
 `api/openapi.yaml` is the contract. Public: `GET /v1/venue`, `/v1/courts`, `/v1/availability`. Admin (`/v1/admin/...`): venue settings and hours, court types, courts and maintenance blocks. Until the identity module (M5) is in place the running API has no identity provider, so **every admin route answers 401**.
 
+## Jobs and email
+
+`cmd/scheduler` and `cmd/worker` deliver email; see [docs/runbooks/jobs.md](docs/runbooks/jobs.md).
+
 ## Rules
 
 - Nothing is committed to `main` directly. One branch and one pull request per feature, small conventional commits.

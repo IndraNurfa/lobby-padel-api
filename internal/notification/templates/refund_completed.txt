@@ -1,0 +1,2 @@
+{{define "content"}}Your refund of {{money .Amount}} has been sent.{{if .Reference}}
+Reference: {{.Reference}}{{end}}{{end}}
