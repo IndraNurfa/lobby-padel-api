@@ -1,0 +1,4 @@
+{{define "content"}}Confirm your email address to start booking:
+{{.Link}}
+
+The link expires in {{.ExpiresIn}}. If you did not sign up, ignore this message.{{end}}

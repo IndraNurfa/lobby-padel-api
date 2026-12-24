@@ -1,0 +1,5 @@
+{{define "content"}}We received your payment of {{money .Amount}} after the hold had expired.
+
+{{.Court}}, {{date .Start}}, {{hour .Start}}-{{hour .End}} WIB
+
+Your booking was not confirmed. The venue will review the payment.{{end}}

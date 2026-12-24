@@ -1,0 +1,7 @@
+{{venue}}
+
+Hi {{.Name}},
+
+{{template "content" .}}
+
+This is an automatic message from {{venue}}.
