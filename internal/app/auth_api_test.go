@@ -334,12 +334,12 @@ func TestPasswordChangeAndReset(t *testing.T) {
 
 	h.do("POST", "/v1/me/password", a.Access, 422, map[string]any{"current_password": "wrong-one-here", "new_password": "es-jeruk-siang"}, nil)
 	h.do("POST", "/v1/me/password", a.Access, 422, map[string]any{"current_password": goodPassword, "new_password": "qwertyuiop"}, nil)
-	var rotated pair
-	h.do("POST", "/v1/me/password", a.Access, 200, map[string]any{"current_password": goodPassword, "new_password": "es-jeruk-siang"}, &rotated)
+	h.do("POST", "/v1/me/password", a.Access, 204, map[string]any{"current_password": goodPassword, "new_password": "es-jeruk-siang"}, nil)
+	// Every login ends, this one included (D-052).
 	h.me(a.Access, 401)
 	h.me(b.Access, 401)
-	h.me(rotated.Access, 200)
-	h.refresh(rotated.Refresh, 200)
+	h.refresh(a.Refresh, 401)
+	h.refresh(b.Refresh, 401)
 	h.login("dewi@example.test", goodPassword, 401)
 	c := h.login("dewi@example.test", "es-jeruk-siang", 200)
 

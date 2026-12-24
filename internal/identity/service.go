@@ -532,52 +532,45 @@ func (s *Service) ResetPassword(ctx context.Context, token, password string) err
 	})
 }
 
-// ChangePassword keeps the current session, with new tokens, and ends the rest.
-func (s *Service) ChangePassword(ctx context.Context, id auth.Identity, current, next string) (Tokens, error) {
+// ChangePassword sets a new password and ends every session, the current one
+// included (D-052).
+func (s *Service) ChangePassword(ctx context.Context, id auth.Identity, current, next string) error {
 	// A stolen access token must not allow unlimited guessing.
 	if err := s.limit(ctx, ruleLoginFail, "change|"+id.UserID.String()); err != nil {
-		return Tokens{}, err
+		return err
 	}
 	u, found, err := s.repo.userByID(ctx, id.UserID)
 	if err != nil || !found {
-		return Tokens{}, errors.Join(errUnauthenticated, err)
+		return errors.Join(errUnauthenticated, err)
 	}
 	ok, _, err := s.c.Hasher.Verify(ctx, current, u.PasswordHash)
 	if err != nil {
-		return Tokens{}, err
+		return err
 	}
 	if !ok {
-		return Tokens{}, field("current_password", "INCORRECT", "The current password is incorrect.")
+		return field("current_password", "INCORRECT", "The current password is incorrect.")
 	}
 	s.c.Limiter.Reset(ctx, ruleLoginFail, "change|"+id.UserID.String())
 	if code := passwordProblem(next, u.Email); code != "" {
-		return Tokens{}, problem.Validation(passwordError("new_password", code))
+		return problem.Validation(passwordError("new_password", code))
 	}
 	hash, err := s.c.Hasher.Hash(ctx, next)
 	if err != nil {
-		return Tokens{}, err
+		return err
 	}
-	var out Tokens
 	err = s.c.Store.WithTx(ctx, func(ctx context.Context) error {
 		now := s.c.Clock.Now()
-		session, found, err := s.repo.sessionByID(ctx, id.SessionID, true)
-		if err != nil || !found || session.RevokedAt != nil {
-			return errors.Join(errUnauthenticated, err)
-		}
 		if err := s.repo.setPassword(ctx, u.ID, hash, now); err != nil {
 			return err
 		}
-		if _, err := s.repo.revokeSessions(ctx, u.ID, id.SessionID, "PASSWORD_CHANGE", now); err != nil {
-			return err
-		}
-		out, err = s.rotate(ctx, u, session.Session, now)
+		_, err := s.repo.revokeSessions(ctx, u.ID, uuid.Nil, "PASSWORD_CHANGE", now)
 		return err
 	})
 	if err != nil {
-		return Tokens{}, err
+		return err
 	}
 	s.tokens.revoke(ctx, u.ID, purposeReset)
-	return out, nil
+	return nil
 }
 
 // Profile returns the user's account.

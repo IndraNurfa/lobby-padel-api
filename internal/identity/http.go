@@ -182,8 +182,8 @@ func (h Handler) UpdateMe(c *gin.Context) {
 func (h Handler) ChangePassword(c *gin.Context) {
 	if in, ok := bind[api.ChangePasswordRequest](c); ok {
 		ctx := c.Request.Context()
-		t, err := h.s.ChangePassword(ctx, auth.FromContext(ctx), in.CurrentPassword, in.NewPassword)
-		done(c, http.StatusOK, h.pair(t), err)
+		done(c, http.StatusNoContent, nil,
+			h.s.ChangePassword(ctx, auth.FromContext(ctx), in.CurrentPassword, in.NewPassword))
 	}
 }
 
