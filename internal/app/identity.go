@@ -20,20 +20,28 @@ import (
 // passwordConcurrency bounds Argon2 memory use (LLD 05 section 1).
 const passwordConcurrency = 4
 
-// newIdentity wires the identity module of the api role. The returned queue
-// client must be closed by the caller.
-func newIdentity(cfg *config.Config, store *db.Store, rdb *redis.Client, clk clock.Clock) (*identity.Service, *asynq.Client, error) {
+// identityParts is what other modules of the api role share with identity.
+type identityParts struct {
+	accounts *identity.Service
+	queue    *asynq.Client // the caller closes it
+	mail     *notification.Service
+	phones   *crypto.Cipher
+	limiter  *ratelimit.Limiter
+}
+
+// newIdentity wires the identity module of the api role.
+func newIdentity(cfg *config.Config, store *db.Store, rdb *redis.Client, clk clock.Clock) (identityParts, error) {
 	hasher, err := crypto.NewPasswordHasher(crypto.DefaultPasswordParams, passwordConcurrency)
 	if err != nil {
-		return nil, nil, err
+		return identityParts{}, err
 	}
 	phones, err := crypto.NewCipher(cfg.PhoneEnc.Keys, cfg.PhoneEnc.ActiveID)
 	if err != nil {
-		return nil, nil, err
+		return identityParts{}, err
 	}
 	opt, err := asynq.ParseRedisURI(cfg.RedisURL.Reveal())
 	if err != nil {
-		return nil, nil, errors.New("redis: invalid URL")
+		return identityParts{}, errors.New("redis: invalid URL")
 	}
 	client := asynq.NewClient(opt)
 	events := audit.NewSystemEvents(store, clk)
@@ -42,10 +50,12 @@ func newIdentity(cfg *config.Config, store *db.Store, rdb *redis.Client, clk clo
 		Store: store, Outbox: outbox.NewWriter(store, clk), Events: events, Clock: clk,
 		Queue: client, WebURL: cfg.WebBaseURL,
 	})
-	return identity.New(identity.Config{
+	limiter := ratelimit.New(rdb, string(cfg.Env), clk)
+	accounts := identity.New(identity.Config{
 		Store: store, Redis: rdb, Env: string(cfg.Env), Clock: clk, Hasher: hasher, Phones: phones,
-		Limiter: ratelimit.New(rdb, string(cfg.Env), clk), Emails: mail,
+		Limiter: limiter, Emails: mail,
 		Audit: audit.NewRepository(store), Events: events,
 		JWTKeys: cfg.JWT.Keys, JWTKeyID: cfg.JWT.ActiveID, TokenKey: cfg.TokenHMAC.Keys[cfg.TokenHMAC.ActiveID],
-	}), client, nil
+	})
+	return identityParts{accounts, client, mail, phones, limiter}, nil
 }

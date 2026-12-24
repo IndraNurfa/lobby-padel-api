@@ -15,6 +15,11 @@ var routes = map[string]auth.Access{
 	"GET /v1/courts":       auth.Public,
 	"GET /v1/availability": auth.Public,
 
+	"GET /v1/bookings":             auth.Player,
+	"POST /v1/bookings":            auth.Player,
+	"GET /v1/bookings/:id":         auth.Player,
+	"POST /v1/bookings/:id/cancel": auth.Player,
+
 	"POST /v1/auth/register":        auth.Public,
 	"POST /v1/auth/verify-email":    auth.Public,
 	"POST /v1/auth/login":           auth.Public,

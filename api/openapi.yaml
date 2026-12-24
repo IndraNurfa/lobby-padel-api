@@ -15,7 +15,7 @@ tags:
   - name: venue
     description: Public venue information
   - name: booking
-    description: Availability
+    description: Availability and bookings
   - name: auth
     description: Sign-up, login and recovery
   - name: account
@@ -109,6 +109,160 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Availability"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/bookings:
+    get:
+      operationId: listBookings
+      tags: [booking]
+      summary: Own bookings
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: status, in: query, schema: {type: string}}
+        - {name: phase, in: query, schema: {type: string}}
+        - {name: from, in: query, schema: {type: string}}
+        - {name: to, in: query, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: page_size, in: query, schema: {type: integer}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/BookingList"}
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createBooking
+      tags: [booking]
+      summary: Hold a court (idempotent)
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/BookingCreate"}
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Booking"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/bookings/{id}:
+    get:
+      operationId: getBooking
+      tags: [booking]
+      summary: One of the own bookings
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Booking"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/bookings/{id}/cancel:
+    post:
+      operationId: cancelBooking
+      tags: [booking]
+      summary: Cancel an own booking
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Booking"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/bookings:
+    get:
+      operationId: adminListBookings
+      tags: [admin]
+      summary: All bookings
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: status, in: query, schema: {type: string}}
+        - {name: phase, in: query, schema: {type: string}}
+        - {name: from, in: query, schema: {type: string}}
+        - {name: to, in: query, schema: {type: string}}
+        - {name: kind, in: query, schema: {type: string}}
+        - {name: court_id, in: query, schema: {type: string, format: uuid}}
+        - {name: user_id, in: query, schema: {type: string, format: uuid}}
+        - {name: q, in: query, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: page_size, in: query, schema: {type: integer}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/BookingList"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/bookings/walk-in:
+    post:
+      operationId: adminCreateWalkIn
+      tags: [admin]
+      summary: Book and record an offline payment
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/WalkInCreate"}
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Booking"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/bookings/{id}:
+    get:
+      operationId: adminGetBooking
+      tags: [admin]
+      summary: One booking
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Booking"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/bookings/{id}/cancel:
+    post:
+      operationId: adminCancelBooking
+      tags: [admin]
+      summary: Cancel an online booking
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/BookingCancel"}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Booking"}
         default:
           $ref: "#/components/responses/Problem"
   /v1/admin/venue:
@@ -722,6 +876,82 @@ components:
         starts_at: {type: string, format: date-time}
         ends_at: {type: string, format: date-time}
         reason: {type: string}
+    BookingCreate:
+      type: object
+      required: [court_id, starts_at, hours]
+      properties:
+        court_id: {type: string, format: uuid}
+        starts_at: {type: string, format: date-time}
+        hours: {type: integer}
+    WalkInCreate:
+      type: object
+      required: [court_id, starts_at, hours, customer_name, payment_method, confirm]
+      properties:
+        court_id: {type: string, format: uuid}
+        starts_at: {type: string, format: date-time}
+        hours: {type: integer}
+        customer_name: {type: string}
+        customer_phone: {type: string}
+        payment_method: {type: string, description: "cash, transfer, card_terminal or other"}
+        confirm: {type: boolean, description: Must be true. A walk-in cannot be cancelled.}
+    BookingCancel:
+      type: object
+      required: [reason]
+      properties:
+        reason: {type: string}
+    BookingCourt:
+      type: object
+      required: [id, name, type]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        type: {type: string}
+    BookingPayment:
+      type: object
+      required: [id, status, method]
+      properties:
+        id: {type: string, format: uuid}
+        status: {type: string}
+        method: {type: string, nullable: true}
+    BookingRefund:
+      type: object
+      required: [status, amount]
+      properties:
+        status: {type: string}
+        amount: {type: integer, format: int64}
+    Booking:
+      type: object
+      required: [id, court, kind, status, phase, starts_at, ends_at, hours, hourly_price, total_amount, hold_expires_at, payment, refund, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        court: {$ref: "#/components/schemas/BookingCourt"}
+        kind: {type: string, description: "ONLINE or WALK_IN"}
+        status: {type: string, description: "PENDING_PAYMENT, CONFIRMED, CANCELLED or EXPIRED"}
+        phase: {type: string, nullable: true, description: "UPCOMING, IN_PROGRESS or COMPLETED for confirmed bookings"}
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: string, format: date-time}
+        hours: {type: integer}
+        hourly_price: {type: integer, format: int64}
+        total_amount: {type: integer, format: int64}
+        hold_expires_at: {type: string, format: date-time, nullable: true}
+        payment:
+          nullable: true
+          allOf: [{$ref: "#/components/schemas/BookingPayment"}]
+        refund:
+          nullable: true
+          allOf: [{$ref: "#/components/schemas/BookingRefund"}]
+        created_at: {type: string, format: date-time}
+        user_id: {type: string, format: uuid, description: Admin views only}
+        customer_name: {type: string, description: Admin views only}
+        customer_phone: {type: string, description: Admin views only}
+    BookingList:
+      type: object
+      required: [items, page, page_size, total]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/Booking"}}
+        page: {type: integer}
+        page_size: {type: integer}
+        total: {type: integer}
     Slot:
       type: object
       required: [court_id, hour, starts_at, available]

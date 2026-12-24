@@ -2,7 +2,7 @@
 
 Backend for Lobby Padel court booking: a modular monolith in Go (Gin, GORM inside repositories only), PostgreSQL, Redis, Midtrans Snap (sandbox). The legacy system is a behavior reference only.
 
-Status: **M1 platform layer.** The `api` role starts, serves `/healthz` and `/readyz`, and exposes `/metrics` on an internal port. Business modules arrive from M3. Design lives in [`docs/planning`](docs/planning) (start with `05-engineering-roadmap.md` and `04-lld/README.md`).
+Status: **M6 booking core.** Accounts, venue and courts, availability, bookings (holds, walk-ins, cancellation, expiry) and email work. Online payment (M7) and refunds (M8) are not built yet, so a player's hold cannot be paid for and expires. Design lives in [`docs/planning`](docs/planning) (start with `05-engineering-roadmap.md` and `04-lld/README.md`).
 
 ## Requirements
 
@@ -46,7 +46,7 @@ After editing `api/openapi.yaml`, run `make generate` and commit the result; CI 
 
 ## Endpoints so far
 
-`api/openapi.yaml` is the contract. Public: `GET /v1/venue`, `/v1/courts`, `/v1/availability`. Admin (`/v1/admin/...`): venue settings and hours, court types, courts and maintenance blocks. Until the identity module (M5) is in place the running API has no identity provider, so **every admin route answers 401**.
+`api/openapi.yaml` is the contract. Public: `GET /v1/venue`, `/v1/courts`, `/v1/availability`. Accounts: `/v1/auth/...` and `/v1/me`. Players: `/v1/bookings` (creating one needs an `Idempotency-Key` header). Admin (`/v1/admin/...`): venue settings and hours, court types, courts, maintenance blocks and bookings, including walk-ins.
 
 ## Accounts
 
@@ -56,7 +56,7 @@ Sign-up, email verification, login with rotating tokens, password reset and sess
 go run ./cmd/cli create-admin --email you@example.com --name "Your Name"
 ```
 
-The password is asked without echo, or read from `ADMIN_PASSWORD`. `go run ./cmd/cli seed --profile dev` adds a development admin and player and prints their passwords once.
+The password is asked without echo, or read from `ADMIN_PASSWORD`. `go run ./cmd/cli seed --profile dev` adds a development admin and player, prints their passwords once, and adds a few sample bookings.
 
 ## Jobs and email
 

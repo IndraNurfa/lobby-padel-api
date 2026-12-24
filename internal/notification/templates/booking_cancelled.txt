@@ -1,5 +1,5 @@
 {{define "content"}}This booking was cancelled by {{.CancelledBy}}.
 
-{{.Court}}, {{date .Start}}, {{hour .Start}}-{{hour .End}} WIB
+{{.Court}}, {{date .Start}}, {{hour .Start}}-{{hour .End}} WIB{{if .Amount}}
 
-Refund of {{money .Amount}}: {{if .RefundOwed}}owed in full{{else}}not eligible{{end}}.{{end}}
+Refund of {{money .Amount}}: {{if .RefundOwed}}owed in full{{else}}not eligible{{end}}.{{end}}{{end}}

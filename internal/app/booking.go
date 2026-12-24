@@ -1,0 +1,84 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"github.com/google/uuid"
+
+	"github.com/IndraNurfa/lobby-padel-api/internal/audit"
+	"github.com/IndraNurfa/lobby-padel-api/internal/booking"
+	"github.com/IndraNurfa/lobby-padel-api/internal/identity"
+	"github.com/IndraNurfa/lobby-padel-api/internal/notification"
+	"github.com/IndraNurfa/lobby-padel-api/internal/payment"
+	"github.com/IndraNurfa/lobby-padel-api/internal/platform/clock"
+	"github.com/IndraNurfa/lobby-padel-api/internal/platform/crypto"
+	"github.com/IndraNurfa/lobby-padel-api/internal/platform/db"
+	"github.com/IndraNurfa/lobby-padel-api/internal/platform/ratelimit"
+	"github.com/IndraNurfa/lobby-padel-api/internal/refund"
+	"github.com/IndraNurfa/lobby-padel-api/internal/venue"
+)
+
+// bookingDeps is what differs between the roles that use the booking module.
+type bookingDeps struct {
+	store  *db.Store
+	clock  clock.Clock
+	emails booking.Emails
+	// The api role only.
+	users   booking.Users
+	phones  *crypto.Cipher
+	limiter *ratelimit.Limiter
+}
+
+// newBooking wires the venue and booking modules.
+func newBooking(d bookingDeps) (*booking.Claims, *venue.Service, *booking.Service) {
+	claims := booking.NewClaims(d.store, d.clock, d.emails)
+	venues := venue.NewService(d.store, claims, d.clock)
+	return claims, venues, booking.NewService(booking.Deps{
+		Store: d.store, Claims: claims, Venue: venues, Clock: d.clock, Audit: audit.NewRepository(d.store),
+		Users: d.users, Payments: payment.New(d.store, refund.NewLedger(d.store)), Refunds: booking.NoRefunds{},
+		Phones: d.phones, Limiter: d.limiter,
+	})
+}
+
+// bookingEmails provides the data of the booking emails. Facts are read when
+// the email is sent; the booking id comes from the dedupe key.
+func bookingEmails(mail *notification.Service, bookings *booking.Service, accounts *identity.Service, webURL string) {
+	load := func(template string, data func(booking.Notice, notification.Booking, string) notification.Data) {
+		mail.RegisterLoader(template, func(ctx context.Context, d notification.Delivery) (string, notification.Data, error) {
+			_, raw, ok := strings.Cut(d.DedupeKey, ":")
+			id, err := uuid.Parse(raw)
+			if !ok || err != nil {
+				return "", nil, notification.ErrPermanent
+			}
+			n, err := bookings.Notice(ctx, id)
+			if err != nil {
+				return "", nil, errors.Join(errors.New("booking email: could not load the booking"), err)
+			}
+			email, name, err := accounts.Recipient(ctx, n.UserID)
+			if err != nil {
+				return "", nil, err
+			}
+			facts := notification.Booking{Name: name, Court: n.Court, Start: n.Start, End: n.End}
+			return email, data(n, facts, id.String()), nil
+		})
+	}
+	load("booking_confirmed", func(n booking.Notice, b notification.Booking, id string) notification.Data {
+		return notification.BookingConfirmed{Booking: b, Total: n.Total, Link: webURL + "/bookings/" + id}
+	})
+	load("payment_expired", func(_ booking.Notice, b notification.Booking, _ string) notification.Data {
+		return notification.PaymentExpired{Booking: b, RebookLink: webURL + "/availability"}
+	})
+	load("booking_cancelled", func(n booking.Notice, b notification.Booking, _ string) notification.Data {
+		by := "the venue"
+		if n.CancelledByOwner {
+			by = "you"
+		}
+		// M8 adds the refund outcome; until then no amount is shown.
+		return notification.BookingCancelled{Booking: b, CancelledBy: by}
+	})
+	load("booking_reminder", func(_ booking.Notice, b notification.Booking, _ string) notification.Data {
+		return notification.BookingReminder{Booking: b}
+	})
+}
