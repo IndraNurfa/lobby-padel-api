@@ -1,7 +1,8 @@
 // Command cli runs one-off operator commands (LLD 01 section 1).
 //
 //	cli seed --profile init   create the venue, hours, court types and courts
-//	cli seed --profile dev    development data (arrives with identity in M5)
+//	cli seed --profile dev    init, plus a development admin and player
+//	cli create-admin --email <address> --name <name>
 //	cli email-preview <template> [--out dir]   render a template with sample data
 //	cli email-test --to <address>              send one sample email over SMTP
 package main
@@ -35,8 +36,10 @@ func run(ctx context.Context, args []string, getenv func(string) string, out io.
 		return emailPreview(args[1:], getenv, out)
 	case len(args) > 0 && args[0] == "email-test":
 		return emailTest(ctx, args[1:], getenv, out)
+	case len(args) > 0 && args[0] == "create-admin":
+		return createAdmin(ctx, args[1:], getenv, out)
 	case len(args) == 0 || args[0] != "seed":
-		return errors.New("usage: cli seed --profile init|dev | email-preview <template> | email-test --to <address>")
+		return errors.New("usage: cli seed --profile init|dev | create-admin | email-preview <template> | email-test --to <address>")
 	}
 	fs := flag.NewFlagSet("seed", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -58,7 +61,6 @@ func run(ctx context.Context, args []string, getenv func(string) string, out io.
 		if err := checkDevAllowed(cfg.Env); err != nil {
 			return err
 		}
-		return errors.New("the dev profile is not available yet (it needs users, M5)")
 	}
 
 	connCfg, err := pgx.ParseConfig(cfg.DatabaseURL.Reveal())
@@ -67,7 +69,10 @@ func run(ctx context.Context, args []string, getenv func(string) string, out io.
 	}
 	db := stdlib.OpenDB(*connCfg)
 	defer func() { _ = db.Close() }()
-	return runInit(ctx, db, out)
+	if err := runInit(ctx, db, out); err != nil || *profile != "dev" {
+		return err
+	}
+	return devAccounts(ctx, cfg, out)
 }
 
 // checkDevAllowed keeps development data (known passwords) out of shared

@@ -18,7 +18,8 @@ import (
 // secrets or personal data.
 type Entry struct {
 	VenueID    uuid.UUID
-	ActorID    uuid.UUID
+	ActorID    uuid.UUID // zero for the command line
+	ActorLabel string    // defaults to ADMIN
 	Action     string
 	TargetType string
 	TargetID   uuid.UUID
@@ -45,10 +46,14 @@ func (r *Repository) Record(ctx context.Context, e Entry) error {
 	if err != nil {
 		return fmt.Errorf("audit: id: %w", err)
 	}
+	if e.ActorLabel == "" {
+		e.ActorLabel = "ADMIN"
+	}
+	actor := uuid.NullUUID{UUID: e.ActorID, Valid: e.ActorID != uuid.Nil}
 	err = r.store.Conn(ctx).Exec(`INSERT INTO audit_log
 		(id, venue_id, actor_id, actor_label, action, target_type, target_id, details, request_id)
-		VALUES (?, ?, ?, 'ADMIN', ?, ?, ?, ?::jsonb, NULLIF(?, ''))`,
-		id, e.VenueID, e.ActorID, e.Action, e.TargetType, e.TargetID, string(details), logging.RequestID(ctx)).Error
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb, NULLIF(?, ''))`,
+		id, e.VenueID, actor, e.ActorLabel, e.Action, e.TargetType, e.TargetID, string(details), logging.RequestID(ctx)).Error
 	if err != nil {
 		return fmt.Errorf("audit: record %s: %w", e.Action, err)
 	}

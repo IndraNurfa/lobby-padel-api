@@ -48,6 +48,16 @@ After editing `api/openapi.yaml`, run `make generate` and commit the result; CI 
 
 `api/openapi.yaml` is the contract. Public: `GET /v1/venue`, `/v1/courts`, `/v1/availability`. Admin (`/v1/admin/...`): venue settings and hours, court types, courts and maintenance blocks. Until the identity module (M5) is in place the running API has no identity provider, so **every admin route answers 401**.
 
+## Accounts
+
+Sign-up, email verification, login with rotating tokens, password reset and session management are under `/v1/auth` and `/v1/me` (see `api/openapi.yaml`).
+
+```bash
+go run ./cmd/cli create-admin --email you@example.com --name "Your Name"
+```
+
+The password is asked without echo, or read from `ADMIN_PASSWORD`. `go run ./cmd/cli seed --profile dev` adds a development admin and player and prints their passwords once.
+
 ## Jobs and email
 
 `cmd/scheduler` and `cmd/worker` deliver email; see [docs/runbooks/jobs.md](docs/runbooks/jobs.md).
