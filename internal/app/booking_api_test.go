@@ -540,3 +540,34 @@ func TestSendReminders(t *testing.T) {
 		t.Errorf("reminders = %s", got)
 	}
 }
+
+// Confirming rewrites the claim while others try to take the same time; they
+// must lose cleanly.
+func TestConfirmDuringCompetingBookings(t *testing.T) {
+	h := newHarness(t)
+	for round := range 60 {
+		owner, _ := h.player()
+		start := wib(25, 9).AddDate(0, 0, round/8).Add(time.Duration(round%8) * time.Hour)
+		id := uuid.MustParse(h.book(owner, h.courts[0], start, 1, 201, "")["id"].(string))
+		others := make([]string, 6)
+		for i := range others {
+			others[i], _ = h.player()
+		}
+		var confirmErr error
+		codes, bodies := together(len(others)+1, func(i int) (int, obj) {
+			if i == len(others) {
+				confirmErr = h.a.Bookings.Confirm(context.Background(), id, booking.ActorWebhook)
+				return 0, nil
+			}
+			return h.send(others[i], "POST", "/v1/bookings", bookingBody(h.courts[0], start, 1), uuid.NewString())
+		})
+		if confirmErr != nil {
+			t.Fatalf("round %d: confirm: %v", round, confirmErr)
+		}
+		for i := range others {
+			if bodies[i]["code"] != "SLOT_UNAVAILABLE" {
+				t.Fatalf("round %d: %d %v", round, codes[i], bodies[i])
+			}
+		}
+	}
+}
