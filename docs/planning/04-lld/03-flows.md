@@ -241,7 +241,7 @@ The scheduler runs `reconcile_payments` every 5 minutes. For each Midtrans payme
 
 ### 3.8 Walk-in booking
 
-`POST /v1/admin/bookings/walk-in` with `court_id`, `starts_at`, `hours`, `customer_name`, optional `customer_phone`, `payment_method` (`cash`, `transfer`, `card_terminal`, `other`), and `confirm: true` (the confirmation step [FR-R7]). Rules: opening hours apply, past times are refused, the lead-time rule does not apply, the hold limit does not apply. One transaction: booking `CONFIRMED` (kind `WALK_IN`), claim (no expiry), `OFFLINE` payment `PAID`, ledger `OFFLINE_PAYMENT_RECORDED`, booking history, payment history, audit entry. A conflict returns `409 SLOT_UNAVAILABLE`.
+`POST /v1/admin/bookings/walk-in` with `court_id`, `starts_at`, `hours`, `customer_name`, optional `customer_phone`, `payment_method` (`cash`, `transfer`, `card_terminal`, `other`), and `confirm: true` (the confirmation step [FR-R7]). Rules: opening hours apply, the hour already running can be booked but earlier hours are refused [D-053], the lead-time rule does not apply, the hold limit does not apply. One transaction: booking `CONFIRMED` (kind `WALK_IN`), claim (no expiry), `OFFLINE` payment `PAID`, ledger `OFFLINE_PAYMENT_RECORDED`, booking history, payment history, audit entry. A conflict returns `409 SLOT_UNAVAILABLE`.
 
 ### 3.9 Maintenance block
 

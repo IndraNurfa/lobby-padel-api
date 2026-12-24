@@ -571,3 +571,22 @@ func TestConfirmDuringCompetingBookings(t *testing.T) {
 		}
 	}
 }
+
+// D-053: the desk may book the hour that is already running; online may not.
+func TestLateWalkIn(t *testing.T) {
+	h := newHarness(t)
+	const path = "/v1/admin/bookings/walk-in"
+	p, _ := h.player()
+	h.clk.Set(wib(24, 10).Add(5 * time.Minute))
+	h.book(p, h.courts[1], wib(24, 10), 1, 422, "IN_THE_PAST")
+	if got := h.call("admin", "POST", path, walkInBody(h.courts[0], wib(24, 9), `,"confirm":true`), 422); got["code"] != "IN_THE_PAST" {
+		t.Errorf("an hour that is over = %v", got)
+	}
+	out := h.call("admin", "POST", path, walkInBody(h.courts[0], wib(24, 10), `,"confirm":true`), 201)
+	if out["phase"] != "IN_PROGRESS" || out["total_amount"].(float64) != 2*out["hourly_price"].(float64) {
+		t.Errorf("late walk-in = %v", out)
+	}
+	// On the stroke of the next hour the previous one is over.
+	h.clk.Set(wib(24, 11))
+	h.call("admin", "POST", path, walkInBody(h.courts[1], wib(24, 10), `,"confirm":true`), 422)
+}

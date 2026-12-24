@@ -312,3 +312,9 @@ Each entry records the decision, context, alternatives, recommendation, final de
 
 - **Final decision (user, 2026-12-20):** During development nothing is committed directly to `main`. Each feature gets a pull request. Commits are small and frequent, not large changes of thousands of lines.
 - **Consequences:** The roadmap's working agreements now say so (branching and commits row). Milestones split into several feature PRs. I do not merge PRs myself. Branch protection on `main` is proposed at M0 and needs your yes.
+
+## D-053: A walk-in may start in the hour already running
+
+- **Context:** LLD 03 section 3.8 refused any past start for walk-ins, so a customer arriving at 10:05 could not take the 10:00 slot.
+- **Final decision (user, 2026-12-24):** the desk may book a walk-in starting in the current hour, until that hour ends. Earlier hours stay refused. Online bookings are unchanged.
+- **Consequences:** the full hour is charged, with no proration. The booking is in progress as soon as it is made.

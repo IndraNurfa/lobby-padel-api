@@ -129,12 +129,12 @@ func (r Request) fieldErrors(maxHours int) []problem.FieldError {
 	return bad
 }
 
-// checkTime applies the rules on when a court can be booked. earliest is the
-// first acceptable start: now for the desk, now plus the lead time online.
-func (s *Service) checkTime(ctx context.Context, v venue.Settings, r Request, earliest time.Time) error {
+// checkTime applies the rules on when a court can be booked. A start before
+// floor is in the past; one before earliest is too soon.
+func (s *Service) checkTime(ctx context.Context, v venue.Settings, r Request, floor, earliest time.Time) error {
 	now := s.d.Clock.Now()
 	switch {
-	case r.StartsAt.Before(now):
+	case r.StartsAt.Before(floor):
 		return problem.New(problem.InThePast, "The start time has passed.")
 	case r.StartsAt.Before(earliest):
 		return problem.New(problem.TooSoon, fmt.Sprintf("Book at least %d minutes ahead.", v.MinOnlineLeadMinutes))
@@ -204,7 +204,7 @@ func (s *Service) hold(ctx context.Context, userID uuid.UUID, r Request) (View, 
 		return View{}, err
 	}
 	now := s.d.Clock.Now()
-	if err := s.checkTime(ctx, v, r, now.Add(time.Duration(v.MinOnlineLeadMinutes)*time.Minute)); err != nil {
+	if err := s.checkTime(ctx, v, r, now, now.Add(time.Duration(v.MinOnlineLeadMinutes)*time.Minute)); err != nil {
 		return View{}, err
 	}
 	if err := s.d.Users.LockUser(ctx, userID); err != nil {
@@ -301,7 +301,10 @@ func (s *Service) CreateWalkIn(ctx context.Context, w WalkIn) (View, error) {
 			return err
 		}
 		now := s.d.Clock.Now()
-		if err := s.checkTime(ctx, v, w.Request, now); err != nil {
+		// The desk may sell the hour already running (D-053). Venue time is a
+		// whole-hour offset, so truncating gives the start of that hour.
+		hour := now.Truncate(time.Hour)
+		if err := s.checkTime(ctx, v, w.Request, hour, hour); err != nil {
 			return err
 		}
 		b := newBooking(who.VenueID, court, w.Request, now)
