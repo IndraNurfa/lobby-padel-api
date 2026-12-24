@@ -278,3 +278,13 @@ func TestEmailAllowList(t *testing.T) {
 		}
 	}
 }
+
+// Port 465 expects TLS from the first byte; the mailer only does STARTTLS.
+func TestSMTPPort465IsRefusedWithAReason(t *testing.T) {
+	vars := map[string]string{"APP_ENV": "development", "SMTP_HOST": "smtp.example.test", "SMTP_PORT": "465",
+		"SMTP_USERNAME": "u", "SMTP_PASSWORD": "p", "SMTP_FROM": "a@example.test"}
+	_, err := Load(RoleMail, func(k string) string { return vars[k] })
+	if err == nil || !strings.Contains(err.Error(), "587") {
+		t.Errorf("err = %v", err)
+	}
+}

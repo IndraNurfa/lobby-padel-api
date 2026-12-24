@@ -251,6 +251,9 @@ func (l *loader) cidrs(name string) []netip.Prefix {
 func (l *loader) mail(c *Config) {
 	c.SMTPHost = l.str("SMTP_HOST", true, "")
 	c.SMTPPort = l.port("SMTP_PORT")
+	if c.SMTPPort == 465 {
+		l.fail("SMTP_PORT", "465 is not supported, use 587 (STARTTLS)")
+	}
 	c.SMTPUser = l.str("SMTP_USERNAME", true, "")
 	c.SMTPPass = NewSecret(l.str("SMTP_PASSWORD", true, ""))
 	c.SMTPFrom = l.str("SMTP_FROM", true, "")

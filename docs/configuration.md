@@ -27,7 +27,7 @@ For local work, copy `.env.example` to `.env` (git-ignored) and run `make run`.
 | `MIDTRANS_CLIENT_KEY` | yes | | non-migrate | sandbox client key |
 | `MIDTRANS_BASE_URL` | no | `https://app.sandbox.midtrans.com` | non-migrate | http or https URL |
 | `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_FROM` | yes | | non-migrate | Google SMTP account and sender |
-| `SMTP_PORT` | yes | | non-migrate | 1 to 65535 |
+| `SMTP_PORT` | yes | | non-migrate | STARTTLS port; use 587 (465 is refused) |
 | `SMTP_PASSWORD` | yes | | non-migrate | Google App Password. Local env file only |
 | `EMAIL_DEV_ALLOWLIST` | no | empty (nothing is sent) | non-migrate | comma-separated addresses; only these receive mail when `APP_ENV` is not `production` |
 | `WEB_BASE_URL` | yes | | non-migrate | http or https URL, used for email links and the Midtrans finish URL |
