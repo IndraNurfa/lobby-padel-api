@@ -16,13 +16,18 @@ import (
 
 	"github.com/IndraNurfa/lobby-padel-api/db/migrations"
 	"github.com/IndraNurfa/lobby-padel-api/internal/api"
+	"github.com/IndraNurfa/lobby-padel-api/internal/booking"
+	"github.com/IndraNurfa/lobby-padel-api/internal/platform/auth"
+	"github.com/IndraNurfa/lobby-padel-api/internal/platform/clock"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/config"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/db"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/httpx"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/metrics"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/migrate"
+	"github.com/IndraNurfa/lobby-padel-api/internal/platform/problem"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/redisx"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/tracing"
+	"github.com/IndraNurfa/lobby-padel-api/internal/venue"
 )
 
 // API is the HTTP server role: the public API plus the internal metrics port.
@@ -39,11 +44,30 @@ type API struct {
 	closeOne func()
 }
 
+// Option replaces a dependency of the api role.
+type Option func(*options)
+
+type options struct {
+	clock clock.Clock
+	authn auth.Authenticator
+}
+
+// WithClock sets the source of "now".
+func WithClock(c clock.Clock) Option { return func(o *options) { o.clock = c } }
+
+// WithAuthenticator sets the identity provider. Without one every admin route
+// answers 401; the identity module supplies it in M5.
+func WithAuthenticator(a auth.Authenticator) Option { return func(o *options) { o.authn = a } }
+
 // NewAPI connects to PostgreSQL and Redis, checks the schema version, binds
 // both listeners and builds the router. It fails (and releases everything it
 // opened) if any dependency is unreachable or the schema is behind, so the
 // process refuses to start in that case.
-func NewAPI(ctx context.Context, cfg *config.Config, log *slog.Logger, version string) (*API, error) {
+func NewAPI(ctx context.Context, cfg *config.Config, log *slog.Logger, version string, opts ...Option) (*API, error) {
+	o := options{clock: clock.System{}}
+	for _, opt := range opts {
+		opt(&o)
+	}
 	store, err := db.Open(ctx, cfg.DatabaseURL.Reveal(), db.Options{ApplicationName: "lobby-padel-api"})
 	if err != nil {
 		return nil, fmt.Errorf("start: %w", err)
@@ -81,10 +105,19 @@ func NewAPI(ctx context.Context, cfg *config.Config, log *slog.Logger, version s
 		Tracing: []gin.HandlerFunc{tracing.Middleware("api"), tracing.Bridge(httpx.ID)},
 	})
 	router.Use(httpMetrics.Middleware())
-	api.RegisterHandlers(router, api.Ops{Ready: httpx.Readyz(
-		httpx.Check{Name: "postgres", Fn: store.Ping},
-		httpx.Check{Name: "redis", Fn: func(ctx context.Context) error { return redisx.Ping(ctx, rdb) }},
-	)})
+	claims := booking.NewClaims(store, o.clock)
+	venues := venue.NewService(store, claims, o.clock)
+	router.Use(auth.RequireAdmin("/v1/admin/", o.authn))
+	api.RegisterHandlersWithOptions(router, handlers{
+		Ops: api.Ops{Ready: httpx.Readyz(
+			httpx.Check{Name: "postgres", Fn: store.Ping},
+			httpx.Check{Name: "redis", Fn: func(ctx context.Context) error { return redisx.Ping(ctx, rdb) }},
+		)},
+		venueHandler:   venue.NewHandler(venues),
+		bookingHandler: booking.NewHandler(booking.NewAvailability(venues, claims, o.clock)),
+	}, api.GinServerOptions{ErrorHandler: func(c *gin.Context, _ error, _ int) {
+		httpx.Fail(c, problem.New(problem.BadRequest, "A request parameter is missing or malformed."))
+	}})
 
 	a := &API{log: log, cfg: cfg, store: store, redis: rdb, Router: router}
 	a.closeOne = func() {
@@ -112,6 +145,20 @@ func NewAPI(ctx context.Context, cfg *config.Config, log *slog.Logger, version s
 	a.metSrv = httpx.NewServer(cfg.MetricsAddr, mux)
 	return a, nil
 }
+
+type (
+	venueHandler   = venue.Handler
+	bookingHandler = booking.Handler
+)
+
+// handlers joins the module handlers into the generated server interface.
+type handlers struct {
+	api.Ops
+	venueHandler
+	bookingHandler
+}
+
+var _ api.ServerInterface = handlers{}
 
 // Addr is the bound address of the public API.
 func (a *API) Addr() string { return a.ln.Addr().String() }

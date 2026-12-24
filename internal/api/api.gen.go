@@ -8,12 +8,16 @@ import (
 	"compress/flate"
 	"encoding/base64"
 	"fmt"
+	"net/http"
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/gin-gonic/gin"
+	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
 // Defines values for HealthStatus.
@@ -67,6 +71,96 @@ func (e ReadinessStatus) Valid() bool {
 	}
 }
 
+// Availability defines model for Availability.
+type Availability struct {
+	Date  string `json:"date"`
+	Items []Slot `json:"items"`
+}
+
+// Block defines model for Block.
+type Block struct {
+	CourtId  openapi_types.UUID `json:"court_id"`
+	EndsAt   time.Time          `json:"ends_at"`
+	Id       openapi_types.UUID `json:"id"`
+	Reason   string             `json:"reason"`
+	StartsAt time.Time          `json:"starts_at"`
+}
+
+// BlockCreate defines model for BlockCreate.
+type BlockCreate struct {
+	EndsAt   time.Time `json:"ends_at"`
+	Reason   string    `json:"reason"`
+	StartsAt time.Time `json:"starts_at"`
+}
+
+// BlockList defines model for BlockList.
+type BlockList struct {
+	Items    []Block `json:"items"`
+	Page     int     `json:"page"`
+	PageSize int     `json:"page_size"`
+	Total    int     `json:"total"`
+}
+
+// Court defines model for Court.
+type Court struct {
+	CourtTypeId openapi_types.UUID `json:"court_type_id"`
+	HourlyPrice int64              `json:"hourly_price"`
+	Id          openapi_types.UUID `json:"id"`
+	IsActive    bool               `json:"is_active"`
+	Name        string             `json:"name"`
+	TypeName    string             `json:"type_name"`
+}
+
+// CourtCreate defines model for CourtCreate.
+type CourtCreate struct {
+	CourtTypeId openapi_types.UUID `json:"court_type_id"`
+	Name        string             `json:"name"`
+}
+
+// CourtList defines model for CourtList.
+type CourtList struct {
+	Items    []Court `json:"items"`
+	Page     int     `json:"page"`
+	PageSize int     `json:"page_size"`
+	Total    int     `json:"total"`
+}
+
+// CourtType defines model for CourtType.
+type CourtType struct {
+	HourlyPrice int64              `json:"hourly_price"`
+	Id          openapi_types.UUID `json:"id"`
+	IsActive    bool               `json:"is_active"`
+	Name        string             `json:"name"`
+}
+
+// CourtTypeCreate defines model for CourtTypeCreate.
+type CourtTypeCreate struct {
+	HourlyPrice int64  `json:"hourly_price"`
+	Name        string `json:"name"`
+}
+
+// CourtTypeList defines model for CourtTypeList.
+type CourtTypeList struct {
+	Items    []CourtType `json:"items"`
+	Page     int         `json:"page"`
+	PageSize int         `json:"page_size"`
+	Total    int         `json:"total"`
+}
+
+// CourtTypeUpdate defines model for CourtTypeUpdate.
+type CourtTypeUpdate struct {
+	HourlyPrice *int64  `json:"hourly_price,omitempty"`
+	IsActive    *bool   `json:"is_active,omitempty"`
+	Name        *string `json:"name,omitempty"`
+}
+
+// CourtUpdate defines model for CourtUpdate.
+type CourtUpdate struct {
+	CourtTypeId *openapi_types.UUID `json:"court_type_id,omitempty"`
+	IsActive    *bool               `json:"is_active,omitempty"`
+	Name        *string             `json:"name,omitempty"`
+}
+
 // FieldError defines model for FieldError.
 type FieldError struct {
 	Code    string `json:"code"`
@@ -81,6 +175,12 @@ type Health struct {
 
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
+
+// Hours defines model for Hours.
+type Hours struct {
+	Close string `json:"close"`
+	Open  string `json:"open"`
+}
 
 // Problem RFC 9457 problem details.
 type Problem struct {
@@ -109,6 +209,101 @@ type ReadinessFailed string
 // ReadinessStatus defines model for Readiness.Status.
 type ReadinessStatus string
 
+// Slot defines model for Slot.
+type Slot struct {
+	Available bool               `json:"available"`
+	CourtId   openapi_types.UUID `json:"court_id"`
+	Hour      int                `json:"hour"`
+	StartsAt  time.Time          `json:"starts_at"`
+}
+
+// Venue defines model for Venue.
+type Venue struct {
+	MaxAdvanceDays       int    `json:"max_advance_days"`
+	MaxBookingHours      int    `json:"max_booking_hours"`
+	MinOnlineLeadMinutes int    `json:"min_online_lead_minutes"`
+	Name                 string `json:"name"`
+	RefundCutoffHours    int    `json:"refund_cutoff_hours"`
+	Timezone             string `json:"timezone"`
+	Weekday              *Hours `json:"weekday,omitempty"`
+	Weekend              *Hours `json:"weekend,omitempty"`
+}
+
+// VenueSettings defines model for VenueSettings.
+type VenueSettings struct {
+	HoldEndBeforeStartMinutes int    `json:"hold_end_before_start_minutes"`
+	HoldWindowMinutes         int    `json:"hold_window_minutes"`
+	MaxAdvanceDays            int    `json:"max_advance_days"`
+	MaxBookingHours           int    `json:"max_booking_hours"`
+	MaxUnpaidHolds            int    `json:"max_unpaid_holds"`
+	MinOnlineLeadMinutes      int    `json:"min_online_lead_minutes"`
+	Name                      string `json:"name"`
+	RefundCutoffHours         int    `json:"refund_cutoff_hours"`
+	Timezone                  string `json:"timezone"`
+}
+
+// VenueSettingsUpdate defines model for VenueSettingsUpdate.
+type VenueSettingsUpdate struct {
+	HoldEndBeforeStartMinutes *int `json:"hold_end_before_start_minutes,omitempty"`
+	HoldWindowMinutes         *int `json:"hold_window_minutes,omitempty"`
+	MaxAdvanceDays            *int `json:"max_advance_days,omitempty"`
+	MaxBookingHours           *int `json:"max_booking_hours,omitempty"`
+	MaxUnpaidHolds            *int `json:"max_unpaid_holds,omitempty"`
+	MinOnlineLeadMinutes      *int `json:"min_online_lead_minutes,omitempty"`
+	RefundCutoffHours         *int `json:"refund_cutoff_hours,omitempty"`
+}
+
+// AdminListCourtTypesParams defines parameters for AdminListCourtTypes.
+type AdminListCourtTypesParams struct {
+	Page     *int `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *int `form:"page_size,omitempty" json:"page_size,omitempty"`
+}
+
+// AdminListCourtsParams defines parameters for AdminListCourts.
+type AdminListCourtsParams struct {
+	Page     *int `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *int `form:"page_size,omitempty" json:"page_size,omitempty"`
+}
+
+// AdminListBlocksParams defines parameters for AdminListBlocks.
+type AdminListBlocksParams struct {
+	Page     *int `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *int `form:"page_size,omitempty" json:"page_size,omitempty"`
+}
+
+// GetAvailabilityParams defines parameters for GetAvailability.
+type GetAvailabilityParams struct {
+	Date    string              `form:"date" json:"date"`
+	CourtId *openapi_types.UUID `form:"court_id,omitempty" json:"court_id,omitempty"`
+}
+
+// ListCourtsParams defines parameters for ListCourts.
+type ListCourtsParams struct {
+	Page     *int `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *int `form:"page_size,omitempty" json:"page_size,omitempty"`
+}
+
+// AdminCreateCourtTypeJSONRequestBody defines body for AdminCreateCourtType for application/json ContentType.
+type AdminCreateCourtTypeJSONRequestBody = CourtTypeCreate
+
+// AdminUpdateCourtTypeJSONRequestBody defines body for AdminUpdateCourtType for application/json ContentType.
+type AdminUpdateCourtTypeJSONRequestBody = CourtTypeUpdate
+
+// AdminCreateCourtJSONRequestBody defines body for AdminCreateCourt for application/json ContentType.
+type AdminCreateCourtJSONRequestBody = CourtCreate
+
+// AdminUpdateCourtJSONRequestBody defines body for AdminUpdateCourt for application/json ContentType.
+type AdminUpdateCourtJSONRequestBody = CourtUpdate
+
+// AdminCreateBlockJSONRequestBody defines body for AdminCreateBlock for application/json ContentType.
+type AdminCreateBlockJSONRequestBody = BlockCreate
+
+// AdminUpdateVenueJSONRequestBody defines body for AdminUpdateVenue for application/json ContentType.
+type AdminUpdateVenueJSONRequestBody = VenueSettingsUpdate
+
+// AdminPutHoursJSONRequestBody defines body for AdminPutHours for application/json ContentType.
+type AdminPutHoursJSONRequestBody = Hours
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetHealthz Liveness
@@ -117,6 +312,51 @@ type ServerInterface interface {
 	// GetReadyz Readiness
 	// (GET /readyz)
 	GetReadyz(c *gin.Context)
+	// AdminDeleteBlock Remove a block
+	// (DELETE /v1/admin/blocks/{id})
+	AdminDeleteBlock(c *gin.Context, id openapi_types.UUID)
+	// AdminListCourtTypes Court types
+	// (GET /v1/admin/court-types)
+	AdminListCourtTypes(c *gin.Context, params AdminListCourtTypesParams)
+	// AdminCreateCourtType Add a court type
+	// (POST /v1/admin/court-types)
+	AdminCreateCourtType(c *gin.Context)
+	// AdminUpdateCourtType Change a court type or its price
+	// (PATCH /v1/admin/court-types/{id})
+	AdminUpdateCourtType(c *gin.Context, id openapi_types.UUID)
+	// AdminListCourts All courts
+	// (GET /v1/admin/courts)
+	AdminListCourts(c *gin.Context, params AdminListCourtsParams)
+	// AdminCreateCourt Add a court
+	// (POST /v1/admin/courts)
+	AdminCreateCourt(c *gin.Context)
+	// AdminUpdateCourt Change or deactivate a court
+	// (PATCH /v1/admin/courts/{id})
+	AdminUpdateCourt(c *gin.Context, id openapi_types.UUID)
+	// AdminListBlocks Active maintenance blocks of a court
+	// (GET /v1/admin/courts/{id}/blocks)
+	AdminListBlocks(c *gin.Context, id openapi_types.UUID, params AdminListBlocksParams)
+	// AdminCreateBlock Block a court
+	// (POST /v1/admin/courts/{id}/blocks)
+	AdminCreateBlock(c *gin.Context, id openapi_types.UUID)
+	// AdminGetVenue Venue settings
+	// (GET /v1/admin/venue)
+	AdminGetVenue(c *gin.Context)
+	// AdminUpdateVenue Change booking settings
+	// (PATCH /v1/admin/venue)
+	AdminUpdateVenue(c *gin.Context)
+	// AdminPutHours Set opening hours of a day type
+	// (PUT /v1/admin/venue/hours/{day_type})
+	AdminPutHours(c *gin.Context, dayType string)
+	// GetAvailability Hourly slots of one date
+	// (GET /v1/availability)
+	GetAvailability(c *gin.Context, params GetAvailabilityParams)
+	// ListCourts Active courts with type and price
+	// (GET /v1/courts)
+	ListCourts(c *gin.Context, params ListCourtsParams)
+	// GetVenue Venue, opening hours and booking rules
+	// (GET /v1/venue)
+	GetVenue(c *gin.Context)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -154,6 +394,380 @@ func (siw *ServerInterfaceWrapper) GetReadyz(c *gin.Context) {
 	siw.Handler.GetReadyz(c)
 }
 
+// AdminDeleteBlock operation middleware
+func (siw *ServerInterfaceWrapper) AdminDeleteBlock(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminDeleteBlock(c, id)
+}
+
+// AdminListCourtTypes operation middleware
+func (siw *ServerInterfaceWrapper) AdminListCourtTypes(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminListCourtTypesParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", c.Request.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter page: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", c.Request.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter page_size: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminListCourtTypes(c, params)
+}
+
+// AdminCreateCourtType operation middleware
+func (siw *ServerInterfaceWrapper) AdminCreateCourtType(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminCreateCourtType(c)
+}
+
+// AdminUpdateCourtType operation middleware
+func (siw *ServerInterfaceWrapper) AdminUpdateCourtType(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminUpdateCourtType(c, id)
+}
+
+// AdminListCourts operation middleware
+func (siw *ServerInterfaceWrapper) AdminListCourts(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminListCourtsParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", c.Request.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter page: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", c.Request.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter page_size: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminListCourts(c, params)
+}
+
+// AdminCreateCourt operation middleware
+func (siw *ServerInterfaceWrapper) AdminCreateCourt(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminCreateCourt(c)
+}
+
+// AdminUpdateCourt operation middleware
+func (siw *ServerInterfaceWrapper) AdminUpdateCourt(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminUpdateCourt(c, id)
+}
+
+// AdminListBlocks operation middleware
+func (siw *ServerInterfaceWrapper) AdminListBlocks(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminListBlocksParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", c.Request.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter page: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", c.Request.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter page_size: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminListBlocks(c, id, params)
+}
+
+// AdminCreateBlock operation middleware
+func (siw *ServerInterfaceWrapper) AdminCreateBlock(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminCreateBlock(c, id)
+}
+
+// AdminGetVenue operation middleware
+func (siw *ServerInterfaceWrapper) AdminGetVenue(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminGetVenue(c)
+}
+
+// AdminUpdateVenue operation middleware
+func (siw *ServerInterfaceWrapper) AdminUpdateVenue(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminUpdateVenue(c)
+}
+
+// AdminPutHours operation middleware
+func (siw *ServerInterfaceWrapper) AdminPutHours(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "day_type" -------------
+	var dayType string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "day_type", c.Param("day_type"), &dayType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter day_type: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminPutHours(c, dayType)
+}
+
+// GetAvailability operation middleware
+func (siw *ServerInterfaceWrapper) GetAvailability(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAvailabilityParams
+
+	// ------------- Required query parameter "date" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "date", c.Request.URL.Query(), &params.Date, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter date: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "court_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "court_id", c.Request.URL.Query(), &params.CourtId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter court_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetAvailability(c, params)
+}
+
+// ListCourts operation middleware
+func (siw *ServerInterfaceWrapper) ListCourts(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCourtsParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", c.Request.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter page: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", c.Request.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter page_size: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListCourts(c, params)
+}
+
+// GetVenue operation middleware
+func (siw *ServerInterfaceWrapper) GetVenue(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetVenue(c)
+}
+
 // GinServerOptions provides options for the Gin server.
 type GinServerOptions struct {
 	BaseURL      string
@@ -183,6 +797,21 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 
 	router.GET(options.BaseURL+"/healthz", wrapper.GetHealthz)
 	router.GET(options.BaseURL+"/readyz", wrapper.GetReadyz)
+	router.GET(options.BaseURL+"/v1/venue", wrapper.GetVenue)
+	router.GET(options.BaseURL+"/v1/courts", wrapper.ListCourts)
+	router.GET(options.BaseURL+"/v1/availability", wrapper.GetAvailability)
+	router.GET(options.BaseURL+"/v1/admin/venue", wrapper.AdminGetVenue)
+	router.PATCH(options.BaseURL+"/v1/admin/venue", wrapper.AdminUpdateVenue)
+	router.PUT(options.BaseURL+"/v1/admin/venue/hours/:day_type", wrapper.AdminPutHours)
+	router.GET(options.BaseURL+"/v1/admin/court-types", wrapper.AdminListCourtTypes)
+	router.POST(options.BaseURL+"/v1/admin/court-types", wrapper.AdminCreateCourtType)
+	router.PATCH(options.BaseURL+"/v1/admin/court-types/:id", wrapper.AdminUpdateCourtType)
+	router.GET(options.BaseURL+"/v1/admin/courts", wrapper.AdminListCourts)
+	router.POST(options.BaseURL+"/v1/admin/courts", wrapper.AdminCreateCourt)
+	router.PATCH(options.BaseURL+"/v1/admin/courts/:id", wrapper.AdminUpdateCourt)
+	router.GET(options.BaseURL+"/v1/admin/courts/:id/blocks", wrapper.AdminListBlocks)
+	router.POST(options.BaseURL+"/v1/admin/courts/:id/blocks", wrapper.AdminCreateBlock)
+	router.DELETE(options.BaseURL+"/v1/admin/blocks/:id", wrapper.AdminDeleteBlock)
 }
 
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
@@ -190,24 +819,44 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

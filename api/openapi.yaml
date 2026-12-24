@@ -12,6 +12,12 @@ servers:
 tags:
   - name: operations
     description: Liveness and readiness
+  - name: venue
+    description: Public venue information
+  - name: booking
+    description: Availability
+  - name: admin
+    description: Administration (role ADMIN)
 paths:
   /healthz:
     get:
@@ -56,6 +62,267 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Readiness"
+  /v1/venue:
+    get:
+      operationId: getVenue
+      tags: [venue]
+      summary: Venue, opening hours and booking rules
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Venue"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/courts:
+    get:
+      operationId: listCourts
+      tags: [venue]
+      summary: Active courts with type and price
+      parameters:
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: page_size, in: query, schema: {type: integer}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CourtList"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/availability:
+    get:
+      operationId: getAvailability
+      tags: [booking]
+      summary: Hourly slots of one date
+      parameters:
+        - {name: date, in: query, required: true, schema: {type: string}}
+        - {name: court_id, in: query, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Availability"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/venue:
+    get:
+      operationId: adminGetVenue
+      tags: [admin]
+      summary: Venue settings
+      security: [{bearerAuth: []}]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/VenueSettings"}
+        default:
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: adminUpdateVenue
+      tags: [admin]
+      summary: Change booking settings
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/VenueSettingsUpdate"}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/VenueSettings"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/venue/hours/{day_type}:
+    put:
+      operationId: adminPutHours
+      tags: [admin]
+      summary: Set opening hours of a day type
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: day_type, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Hours"}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Hours"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/court-types:
+    get:
+      operationId: adminListCourtTypes
+      tags: [admin]
+      summary: Court types
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: page_size, in: query, schema: {type: integer}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CourtTypeList"}
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: adminCreateCourtType
+      tags: [admin]
+      summary: Add a court type
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CourtTypeCreate"}
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CourtType"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/court-types/{id}:
+    patch:
+      operationId: adminUpdateCourtType
+      tags: [admin]
+      summary: Change a court type or its price
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CourtTypeUpdate"}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CourtType"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/courts:
+    get:
+      operationId: adminListCourts
+      tags: [admin]
+      summary: All courts
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: page_size, in: query, schema: {type: integer}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CourtList"}
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: adminCreateCourt
+      tags: [admin]
+      summary: Add a court
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CourtCreate"}
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Court"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/courts/{id}:
+    patch:
+      operationId: adminUpdateCourt
+      tags: [admin]
+      summary: Change or deactivate a court
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CourtUpdate"}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Court"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/courts/{id}/blocks:
+    get:
+      operationId: adminListBlocks
+      tags: [admin]
+      summary: Active maintenance blocks of a court
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: page_size, in: query, schema: {type: integer}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/BlockList"}
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: adminCreateBlock
+      tags: [admin]
+      summary: Block a court
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/BlockCreate"}
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Block"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/blocks/{id}:
+    delete:
+      operationId: adminDeleteBlock
+      tags: [admin]
+      summary: Remove a block
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "204":
+          description: OK
+        default:
+          $ref: "#/components/responses/Problem"
 components:
   securitySchemes:
     bearerAuth:
@@ -69,6 +336,143 @@ components:
         type: string
         format: uuid
   schemas:
+    Hours:
+      type: object
+      required: [open, close]
+      properties:
+        open: {type: string}
+        close: {type: string}
+    Venue:
+      type: object
+      required: [name, timezone, max_booking_hours, max_advance_days, min_online_lead_minutes, refund_cutoff_hours]
+      properties:
+        name: {type: string}
+        timezone: {type: string}
+        weekday: {$ref: "#/components/schemas/Hours"}
+        weekend: {$ref: "#/components/schemas/Hours"}
+        max_booking_hours: {type: integer}
+        max_advance_days: {type: integer}
+        min_online_lead_minutes: {type: integer}
+        refund_cutoff_hours: {type: integer}
+    VenueSettings:
+      type: object
+      required: [name, timezone, hold_window_minutes, hold_end_before_start_minutes, max_unpaid_holds, max_booking_hours, max_advance_days, min_online_lead_minutes, refund_cutoff_hours]
+      properties:
+        name: {type: string}
+        timezone: {type: string}
+        hold_window_minutes: {type: integer}
+        hold_end_before_start_minutes: {type: integer}
+        max_unpaid_holds: {type: integer}
+        max_booking_hours: {type: integer}
+        max_advance_days: {type: integer}
+        min_online_lead_minutes: {type: integer}
+        refund_cutoff_hours: {type: integer}
+    VenueSettingsUpdate:
+      type: object
+      properties:
+        hold_window_minutes: {type: integer}
+        hold_end_before_start_minutes: {type: integer}
+        max_unpaid_holds: {type: integer}
+        max_booking_hours: {type: integer}
+        max_advance_days: {type: integer}
+        min_online_lead_minutes: {type: integer}
+        refund_cutoff_hours: {type: integer}
+    CourtType:
+      type: object
+      required: [id, name, hourly_price, is_active]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        hourly_price: {type: integer, format: int64}
+        is_active: {type: boolean}
+    CourtTypeCreate:
+      type: object
+      required: [name, hourly_price]
+      properties:
+        name: {type: string}
+        hourly_price: {type: integer, format: int64}
+    CourtTypeUpdate:
+      type: object
+      properties:
+        name: {type: string}
+        hourly_price: {type: integer, format: int64}
+        is_active: {type: boolean}
+    Court:
+      type: object
+      required: [id, name, court_type_id, type_name, hourly_price, is_active]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        court_type_id: {type: string, format: uuid}
+        type_name: {type: string}
+        hourly_price: {type: integer, format: int64}
+        is_active: {type: boolean}
+    CourtCreate:
+      type: object
+      required: [name, court_type_id]
+      properties:
+        name: {type: string}
+        court_type_id: {type: string, format: uuid}
+    CourtUpdate:
+      type: object
+      properties:
+        name: {type: string}
+        court_type_id: {type: string, format: uuid}
+        is_active: {type: boolean}
+    Block:
+      type: object
+      required: [id, court_id, starts_at, ends_at, reason]
+      properties:
+        id: {type: string, format: uuid}
+        court_id: {type: string, format: uuid}
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: string, format: date-time}
+        reason: {type: string}
+    BlockCreate:
+      type: object
+      required: [starts_at, ends_at, reason]
+      properties:
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: string, format: date-time}
+        reason: {type: string}
+    Slot:
+      type: object
+      required: [court_id, hour, starts_at, available]
+      properties:
+        court_id: {type: string, format: uuid}
+        hour: {type: integer}
+        starts_at: {type: string, format: date-time}
+        available: {type: boolean}
+    Availability:
+      type: object
+      required: [date, items]
+      properties:
+        date: {type: string}
+        items: {type: array, items: {$ref: "#/components/schemas/Slot"}}
+    CourtTypeList:
+      type: object
+      required: [items, page, page_size, total]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/CourtType"}}
+        page: {type: integer}
+        page_size: {type: integer}
+        total: {type: integer}
+    CourtList:
+      type: object
+      required: [items, page, page_size, total]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/Court"}}
+        page: {type: integer}
+        page_size: {type: integer}
+        total: {type: integer}
+    BlockList:
+      type: object
+      required: [items, page, page_size, total]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/Block"}}
+        page: {type: integer}
+        page_size: {type: integer}
+        total: {type: integer}
     Health:
       type: object
       required: [status]

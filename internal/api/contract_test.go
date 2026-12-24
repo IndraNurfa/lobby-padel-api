@@ -58,10 +58,20 @@ func validate(t *testing.T, rt routers.Router, req *http.Request, rec *httptest.
 	}
 }
 
+// opsOnly serves the operations endpoints; the module operations are not
+// registered handlers here (they are tested end to end in internal/app). The
+// extra level of embedding lets Ops win the method names.
+type opsOnly struct {
+	Ops
+	moduleStubs
+}
+
+type moduleStubs struct{ ServerInterface }
+
 func serve(ready ...httpx.Check) (http.Handler, *bytes.Buffer) {
 	var buf bytes.Buffer
 	r := httpx.NewRouter(httpx.RouterOptions{Logger: slog.New(slog.NewTextHandler(&buf, nil))})
-	RegisterHandlers(r, Ops{Ready: httpx.Readyz(ready...)})
+	RegisterHandlers(r, opsOnly{Ops: Ops{Ready: httpx.Readyz(ready...)}})
 	return r, &buf
 }
 

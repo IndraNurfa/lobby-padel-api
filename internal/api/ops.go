@@ -14,8 +14,6 @@ type Ops struct {
 	Ready gin.HandlerFunc
 }
 
-var _ ServerInterface = Ops{}
-
 // GetHealthz implements GET /healthz.
 func (Ops) GetHealthz(c *gin.Context) { httpx.Healthz()(c) }
 
