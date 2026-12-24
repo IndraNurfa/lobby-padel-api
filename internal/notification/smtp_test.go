@@ -16,6 +16,7 @@ type fakeSMTP struct {
 	mu   sync.Mutex
 	data string
 	rcpt string // reply to RCPT TO
+	auth string // reply to AUTH; when set, the server offers AUTH PLAIN
 }
 
 func (f *fakeSMTP) start(t *testing.T) (string, int) {
@@ -50,6 +51,11 @@ func (f *fakeSMTP) serve(c net.Conn) {
 			return
 		}
 		switch cmd := strings.ToUpper(line); {
+		case strings.HasPrefix(cmd, "EHLO") && f.auth != "":
+			say("250-fake")
+			say("250 AUTH PLAIN")
+		case strings.HasPrefix(cmd, "AUTH"):
+			say(f.auth)
 		case strings.HasPrefix(cmd, "RCPT"):
 			say(f.rcpt)
 		case strings.HasPrefix(cmd, "DATA"):
@@ -116,5 +122,18 @@ func TestSMTPRefusesAServerWithoutTLS(t *testing.T) {
 	f, err := send(t, "250 ok", false)
 	if err == nil || f.data != "" {
 		t.Errorf("mail must never go out in plain text: %v", err)
+	}
+}
+
+// The error must say which step failed, without echoing the server's words,
+// which can name the account.
+func TestSMTPSaysWhenTheLoginIsRejected(t *testing.T) {
+	f := &fakeSMTP{rcpt: "250 ok", auth: "535 5.7.8 bad credentials for venue@example.test"}
+	host, port := f.start(t)
+	m := NewSMTP(SMTPOptions{Host: host, Port: port, From: "venue@example.test", Username: "venue@example.test", Password: "wrong"})
+	m.allowPlaintext = true
+	err := m.Send(context.Background(), Message{To: "dewi@example.test", Subject: "s", Text: "t", HTML: "h"})
+	if err == nil || !strings.Contains(err.Error(), "SMTP 535") || strings.Contains(err.Error(), "venue@") || errors.Is(err, ErrPermanent) {
+		t.Errorf("err = %v", err)
 	}
 }

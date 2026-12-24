@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/textproto"
 	"time"
 
 	"github.com/wneessen/go-mail"
@@ -46,13 +47,22 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 		opts = append(opts, mail.WithTLSPolicy(mail.NoTLS))
 	}
 	if s.o.Username != "" {
-		opts = append(opts, mail.WithSMTPAuth(mail.SMTPAuthPlain), mail.WithUsername(s.o.Username), mail.WithPassword(s.o.Password))
+		auth := mail.SMTPAuthPlain
+		if s.allowPlaintext {
+			auth = mail.SMTPAuthPlainNoEnc
+		}
+		opts = append(opts, mail.WithSMTPAuth(auth), mail.WithUsername(s.o.Username), mail.WithPassword(s.o.Password))
 	}
 	client, err := mail.NewClient(s.o.Host, opts...)
 	if err != nil {
 		return errors.New("notification: invalid SMTP settings")
 	}
-	err = client.DialAndSendWithContext(ctx, msg)
+	if err := client.DialWithContext(ctx); err != nil {
+		return dialError(err)
+	}
+	// The message is accepted or not by Send; a failing QUIT changes nothing.
+	defer func() { _ = client.Close() }()
+	err = client.Send(msg)
 	var se *mail.SendError
 	switch {
 	case err == nil:
@@ -62,6 +72,16 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 	case errors.As(err, &se):
 		return fmt.Errorf("notification: send failed (%s, SMTP %d)", se.Reason, se.ErrorCode())
 	default:
-		return errors.New("notification: could not reach or log in to the SMTP server")
+		return errors.New("notification: send failed")
 	}
+}
+
+// dialError names the failing step: a reply code means the server answered
+// and refused (535 is a wrong username or password).
+func dialError(err error) error {
+	var reply *textproto.Error
+	if errors.As(err, &reply) {
+		return fmt.Errorf("notification: the SMTP server refused the connection or login (SMTP %d)", reply.Code)
+	}
+	return errors.New("notification: could not connect to the SMTP server (check SMTP_HOST, SMTP_PORT and the network)")
 }
