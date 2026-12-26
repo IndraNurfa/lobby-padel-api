@@ -20,6 +20,11 @@ var routes = map[string]auth.Access{
 	"GET /v1/bookings/:id":         auth.Player,
 	"POST /v1/bookings/:id/cancel": auth.Player,
 
+	"POST /v1/bookings/:id/payment": auth.Player,
+	"GET /v1/payments":              auth.Player,
+	// Public, protected by the signature Midtrans puts on the body.
+	"POST /v1/payments/midtrans/notification": auth.Public,
+
 	"POST /v1/auth/register":        auth.Public,
 	"POST /v1/auth/verify-email":    auth.Public,
 	"POST /v1/auth/login":           auth.Public,

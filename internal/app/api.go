@@ -18,6 +18,7 @@ import (
 	"github.com/IndraNurfa/lobby-padel-api/internal/api"
 	"github.com/IndraNurfa/lobby-padel-api/internal/booking"
 	"github.com/IndraNurfa/lobby-padel-api/internal/identity"
+	"github.com/IndraNurfa/lobby-padel-api/internal/payment"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/auth"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/clock"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/config"
@@ -26,6 +27,7 @@ import (
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/metrics"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/migrate"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/problem"
+	"github.com/IndraNurfa/lobby-padel-api/internal/platform/ratelimit"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/redisx"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/tracing"
 	"github.com/IndraNurfa/lobby-padel-api/internal/venue"
@@ -44,6 +46,7 @@ type API struct {
 	Router   *gin.Engine
 	Identity *identity.Service
 	Bookings *booking.Service
+	Payments *payment.Service
 	closeOne func()
 }
 
@@ -116,6 +119,7 @@ func NewAPI(ctx context.Context, cfg *config.Config, log *slog.Logger, version s
 	accounts, queueClient := ident.accounts, ident.queue
 	claims, venues, bookings := newBooking(bookingDeps{store: store, clock: o.clock, emails: ident.mail,
 		users: accounts, phones: ident.phones, limiter: ident.limiter})
+	payments := newPayment(cfg, store, o.clock, ident.mail, bookings, ident.limiter)
 	if o.authn == nil {
 		o.authn = identity.Authenticator{S: accounts}
 	}
@@ -128,11 +132,15 @@ func NewAPI(ctx context.Context, cfg *config.Config, log *slog.Logger, version s
 		venueHandler:   venue.NewHandler(venues),
 		accountHandler: identity.NewHandler(accounts),
 		bookingHandler: booking.NewHandler(booking.NewAvailability(venues, claims, o.clock), bookings),
+		paymentHandler: payment.NewHandler(payments),
 	}, api.GinServerOptions{ErrorHandler: func(c *gin.Context, _ error, _ int) {
 		httpx.Fail(c, problem.New(problem.BadRequest, "A request parameter is missing or malformed."))
 	}})
+	// Midtrans is not a client of the contract: it signs what it posts.
+	router.POST("/v1/payments/midtrans/notification",
+		ident.limiter.Middleware(ruleNotification, ratelimit.ClientIP), payment.NewHandler(payments).Notification)
 
-	a := &API{log: log, cfg: cfg, store: store, redis: rdb, Router: router, Identity: accounts, Bookings: bookings}
+	a := &API{log: log, cfg: cfg, store: store, redis: rdb, Router: router, Identity: accounts, Bookings: bookings, Payments: payments}
 	a.closeOne = func() {
 		// Flush spans before the pools close; bounded so shutdown cannot hang.
 		fctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -164,6 +172,7 @@ type (
 	venueHandler   = venue.Handler
 	bookingHandler = booking.Handler
 	accountHandler = identity.Handler
+	paymentHandler = payment.Handler
 )
 
 // handlers joins the module handlers into the generated server interface.
@@ -172,6 +181,7 @@ type handlers struct {
 	venueHandler
 	bookingHandler
 	accountHandler
+	paymentHandler
 }
 
 var _ api.ServerInterface = handlers{}

@@ -29,6 +29,11 @@ func TestWorkerAddressesBookingAndAccountEmails(t *testing.T) {
 	}
 	cancelled := confirm(0) // booking_confirmed, then booking_cancelled
 	h.call(a, "POST", "/v1/bookings/"+cancelled.String()+"/cancel", "", 200)
+	abandoned := h.pay(3) // booking.cancelled, then payment:cancel_midtrans
+	h.call(abandoned.player, "POST", "/v1/bookings/"+abandoned.booking+"/cancel", "", 200)
+	late := h.pay(3) // payment_late
+	h.notify(midtransNote(late, "settlement", "1.00"), 200)
+	h.mid.set(func() { h.mid.statuses[abandoned.id] = midtransNote(abandoned, "pending", abandoned.amount) })
 	confirm(1) // booking_reminder
 	h.book(a, h.courts[2], wib(26, 10), 1, 201, "")
 	h.clk.Set(wib(25, 12))
@@ -64,11 +69,18 @@ func TestWorkerAddressesBookingAndAccountEmails(t *testing.T) {
 
 	const query = `SELECT coalesce(string_agg(DISTINCT template || ': ' || coalesce(last_error,'not tried'), '; '), '')
 		FROM email_deliveries`
-	want := "booking_cancelled: R; booking_confirmed: R; booking_reminder: R; payment_expired: R; verify_email: R"
+	want := "booking_cancelled: R; booking_confirmed: R; booking_reminder: R; payment_expired: R; payment_late: R; verify_email: R"
 	want = strings.ReplaceAll(want, "R", "recipient not in the development allow-list")
 	got := ""
-	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline) && got != want; time.Sleep(200 * time.Millisecond) {
+	cancels := func() (n int) {
+		h.mid.set(func() { n = len(h.mid.cancels) })
+		return n
+	}
+	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline) && (got != want || cancels() == 0); time.Sleep(200 * time.Millisecond) {
 		got = h.scalar(query)
+	}
+	if cancels() != 1 {
+		t.Errorf("midtrans cancel calls = %d", cancels())
 	}
 	if got != want {
 		t.Errorf("deliveries = %s", got)

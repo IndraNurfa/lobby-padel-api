@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"github.com/IndraNurfa/lobby-padel-api/internal/booking"
 	"github.com/IndraNurfa/lobby-padel-api/internal/identity"
 	"github.com/IndraNurfa/lobby-padel-api/internal/notification"
+	"github.com/IndraNurfa/lobby-padel-api/internal/payment"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/clock"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/config"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/db"
@@ -36,6 +38,7 @@ type jobDeps struct {
 	// recipient addresses the verification and reset emails.
 	recipient func(ctx context.Context, userID uuid.UUID) (email, name string, err error)
 	bookings  *booking.Service
+	payments  *payment.Service
 }
 
 func (d *jobDeps) close() {
@@ -79,10 +82,10 @@ func newJobDeps(ctx context.Context, cfg *config.Config, name string) (*jobDeps,
 		Mailer: notification.Guard(smtp, cfg.Env == config.EnvProduction, cfg.EmailDevAllowlist),
 		WebURL: cfg.WebBaseURL, Recipient: d.recipient,
 	})
-	// Each feature that requests an email provides its data; the payment
-	// templates arrive with those features.
+	// Each feature that requests an email provides its data.
 	_, _, d.bookings = newBooking(bookingDeps{store: store, clock: clk, emails: d.mail})
-	bookingEmails(d.mail, d.bookings, accounts, cfg.WebBaseURL)
+	d.payments = newPayment(cfg, store, clk, d.mail, d.bookings, nil)
+	bookingEmails(d.mail, d.bookings, d.payments, accounts, cfg.WebBaseURL)
 	d.mail.RegisterLoader("already_registered", func(ctx context.Context, n notification.Delivery) (string, notification.Data, error) {
 		if n.UserID == nil {
 			return "", nil, notification.ErrPermanent
@@ -95,6 +98,21 @@ func newJobDeps(ctx context.Context, cfg *config.Config, name string) (*jobDeps,
 			LoginLink: cfg.WebBaseURL + "/login", ResetLink: cfg.WebBaseURL + "/forgot-password"}, nil
 	})
 	return d, nil
+}
+
+// reconcile queues a status check for each payment still pending.
+func (d *jobDeps) reconcile(ctx context.Context) error {
+	ids, err := d.payments.Due(ctx)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		task, opts := payment.ReconcileTask(id)
+		if _, err := d.client.EnqueueContext(ctx, task, opts...); err != nil && !errors.Is(err, asynq.ErrDuplicateTask) {
+			return fmt.Errorf("reconcile: %w", err)
+		}
+	}
+	return nil
 }
 
 // Worker is the queue consumer role.
@@ -118,6 +136,7 @@ func (w *Worker) Run(ctx context.Context) error {
 	srv := queue.NewServer(w.deps.redis, queue.ServerOptions{DeadLetter: w.deps.events.DeadLetter, Log: w.log})
 	mux := asynq.NewServeMux()
 	w.deps.mail.Register(mux)
+	w.deps.payments.Register(mux)
 	if err := srv.Start(mux); err != nil {
 		return fmt.Errorf("worker: %w", err)
 	}
@@ -142,6 +161,7 @@ func NewScheduler(ctx context.Context, cfg *config.Config, log *slog.Logger) (*S
 	clk := clock.System{}
 	publisher := queue.NewPublisher(d.client)
 	publisher.Route(notification.EventEmailRequested, notification.EmailTask)
+	publisher.Route(payment.EventBookingCancelled, payment.CancelTask)
 	relay := outbox.NewRelay(d.store, publisher, d.events.StuckOutbox, clk)
 	clean := housekeeping.New(d.store, clk)
 
@@ -150,7 +170,7 @@ func NewScheduler(ctx context.Context, cfg *config.Config, log *slog.Logger) (*S
 			log.Error("could not record loop failure", "error", err.Error())
 		}
 	})
-	// Reconciliation joins with payments.
+	s.Add(scheduler.Every("reconcile_payments", 5*time.Minute, d.reconcile))
 	s.Add(scheduler.Every("expire_holds", time.Minute, func(ctx context.Context) error {
 		_, err := d.bookings.ExpireHolds(ctx)
 		return err
