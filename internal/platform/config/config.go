@@ -69,7 +69,8 @@ type Config struct {
 	PhoneEnc          Keyring // key ids are 1 to 255 (one byte on the wire)
 	MidtransKey       Secret
 	MidtransClientKey string
-	MidtransBase      string
+	MidtransBase      string // Snap
+	MidtransAPI       string // status and cancel
 
 	SMTPHost string
 	SMTPPort int
@@ -122,6 +123,7 @@ func Load(role Role, getenv func(string) string) (*Config, error) {
 	c.MidtransKey = NewSecret(l.str("MIDTRANS_SERVER_KEY", true, ""))
 	c.MidtransClientKey = l.str("MIDTRANS_CLIENT_KEY", true, "")
 	c.MidtransBase = l.httpURL("MIDTRANS_BASE_URL", false, "https://app.sandbox.midtrans.com")
+	c.MidtransAPI = l.httpURL("MIDTRANS_API_URL", false, "https://api.sandbox.midtrans.com")
 
 	l.mail(c)
 
