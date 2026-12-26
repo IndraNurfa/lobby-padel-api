@@ -14,6 +14,10 @@ make run-worker
 
 The scheduler runs `expire_holds` every minute (unpaid holds past their deadline become `EXPIRED`, the court is freed, the player gets an email) and `send_reminders` every 15 minutes (confirmed online bookings starting within 24 hours that were booked more than 24 hours ahead). Both are safe to run again. Without a scheduler, a new booking still frees an expired hold in its own time range, and availability ignores expired holds.
 
+## Payment loop and tasks
+
+`reconcile_payments` runs every 5 minutes and queues `payment:reconcile` for each Midtrans payment still pending after 2 minutes. `payment:cancel_midtrans` follows the cancellation of a booking with a pending payment. See [payments](payments.md).
+
 ## Checking the email settings
 
 `EMAIL_DEV_ALLOWLIST` must contain the recipient unless `APP_ENV=production`.

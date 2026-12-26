@@ -2,7 +2,7 @@
 
 Backend for Lobby Padel court booking: a modular monolith in Go (Gin, GORM inside repositories only), PostgreSQL, Redis, Midtrans Snap (sandbox). The legacy system is a behavior reference only.
 
-Status: **M6 booking core.** Accounts, venue and courts, availability, bookings (holds, walk-ins, cancellation, expiry) and email work. Online payment (M7) and refunds (M8) are not built yet, so a player's hold cannot be paid for and expires. Design lives in [`docs/planning`](docs/planning) (start with `05-engineering-roadmap.md` and `04-lld/README.md`).
+Status: **M7 payments.** Accounts, venue and courts, availability, bookings, email and Midtrans payments work against a fake Midtrans in the tests; the real sandbox has not been checked yet ([payments runbook](docs/runbooks/payments.md)). Refunds (M8) are not built. Design lives in [`docs/planning`](docs/planning) (start with `05-engineering-roadmap.md` and `04-lld/README.md`).
 
 ## Requirements
 
@@ -46,7 +46,7 @@ After editing `api/openapi.yaml`, run `make generate` and commit the result; CI 
 
 ## Endpoints so far
 
-`api/openapi.yaml` is the contract. Public: `GET /v1/venue`, `/v1/courts`, `/v1/availability`. Accounts: `/v1/auth/...` and `/v1/me`. Players: `/v1/bookings` (creating one needs an `Idempotency-Key` header). Admin (`/v1/admin/...`): venue settings and hours, court types, courts, maintenance blocks and bookings, including walk-ins.
+`api/openapi.yaml` is the contract. Public: `GET /v1/venue`, `/v1/courts`, `/v1/availability`. Accounts: `/v1/auth/...` and `/v1/me`. Players: `/v1/bookings` (creating one needs an `Idempotency-Key` header), `/v1/bookings/{id}/payment` and `/v1/payments`. Midtrans posts to `/v1/payments/midtrans/notification`. Admin (`/v1/admin/...`): venue settings and hours, court types, courts, maintenance blocks and bookings, including walk-ins.
 
 ## Accounts
 
