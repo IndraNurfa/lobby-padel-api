@@ -68,6 +68,7 @@ type Config struct {
 	TokenHMAC         Keyring // exactly one key
 	PhoneEnc          Keyring // key ids are 1 to 255 (one byte on the wire)
 	MidtransKey       Secret
+	MidtransSignature Secret // verifies notifications
 	MidtransClientKey string
 	MidtransBase      string // Snap
 	MidtransAPI       string // status and cancel
@@ -121,6 +122,8 @@ func Load(role Role, getenv func(string) string) (*Config, error) {
 	c.PhoneEnc = l.keyring("PHONE_ENC_KEYS", "PHONE_ENC_ACTIVE_KID", phoneKeyBytes, true)
 
 	c.MidtransKey = NewSecret(l.str("MIDTRANS_SERVER_KEY", true, ""))
+	// Accounts from before 28 October 2026 sign with the server key.
+	c.MidtransSignature = NewSecret(l.str("MIDTRANS_SIGNATURE_KEY", false, c.MidtransKey.Reveal()))
 	c.MidtransClientKey = l.str("MIDTRANS_CLIENT_KEY", true, "")
 	c.MidtransBase = l.httpURL("MIDTRANS_BASE_URL", false, "https://app.sandbox.midtrans.com")
 	c.MidtransAPI = l.httpURL("MIDTRANS_API_URL", false, "https://api.sandbox.midtrans.com")

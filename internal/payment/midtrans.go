@@ -13,9 +13,10 @@ import (
 
 // ProviderConfig is how to reach Midtrans.
 type ProviderConfig struct {
-	ServerKey string
-	SnapURL   string // Snap: creating a payment page
-	APIURL    string // Core API: status and cancel
+	ServerKey    string // authorises API calls
+	SignatureKey string // signs notifications
+	SnapURL      string // Snap: creating a payment page
+	APIURL       string // Core API: status and cancel
 }
 
 // enabledPayments are the methods offered (D-044); cards are left out. The

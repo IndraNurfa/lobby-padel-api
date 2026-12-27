@@ -2,7 +2,7 @@
 
 ## Setup
 
-1. Put `MIDTRANS_SERVER_KEY` and `MIDTRANS_CLIENT_KEY` (sandbox) in the local `.env`. Never paste them anywhere else.
+1. Put `MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY` and `MIDTRANS_SIGNATURE_KEY` (sandbox, dashboard Settings > Access Keys) in the local `.env`. Never paste them anywhere else.
 2. Midtrans must reach the API. Start a public tunnel to the API port and set, in the Midtrans sandbox dashboard, the payment notification URL to `https://<tunnel host>/v1/payments/midtrans/notification`.
 3. Run the API, the scheduler and the worker. Without the scheduler and worker, missed notifications are not repaired and no email is sent.
 
@@ -23,7 +23,7 @@ SELECT from_status, to_status, source, midtrans_status, note, created_at FROM pa
 
 | `system_events` type | Meaning |
 |---|---|
-| `WEBHOOK_SIGNATURE_INVALID` | Wrong server key, or someone else is posting |
+| `WEBHOOK_SIGNATURE_INVALID` | Wrong `MIDTRANS_SIGNATURE_KEY` (it is not the server key since 28 October 2026), or someone else is posting |
 | `WEBHOOK_UNKNOWN_ORDER` | A signed notification for an order we do not have, often another environment using the same key |
 | `RECONCILIATION_FIXED` | A notification was missed; check the tunnel or the dashboard URL |
 | `PAYMENT_LATE`, `PAYMENT_AMOUNT_MISMATCH` | Money needs a decision |

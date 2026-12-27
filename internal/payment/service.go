@@ -152,7 +152,7 @@ func (s *Service) Notify(ctx context.Context, raw []byte) error {
 	if err := json.Unmarshal(raw, &n); err != nil {
 		return problem.New(problem.BadRequest, "The notification is not valid JSON.")
 	}
-	if !n.signedBy(s.d.Provider.ServerKey) {
+	if !n.signedBy(s.d.Provider.SignatureKey) {
 		if err := s.d.Events.Record(ctx, audit.Warn, audit.WebhookSignatureInvalid, nil); err != nil {
 			return err
 		}

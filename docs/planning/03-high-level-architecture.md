@@ -249,7 +249,7 @@ Snap fits a single venue and keeps the payment surface small.
 5. Reconciliation queries Midtrans' status API for open payments and repairs anything the webhook missed.
 
 ### 11.3 Webhook handling [Verified]
-- Signature: `SHA512(order_id + status_code + gross_amount + ServerKey)`, compared in constant time with `signature_key`. `gross_amount` is a string such as `"154600.00"`, so it is hashed as received and then parsed against our integer IDR amount. A mismatch of order, amount or currency is rejected and alerted.
+- Signature: `SHA512(order_id + status_code + gross_amount + SignatureSecretKey)`, compared in constant time with `signature_key`. `gross_amount` is a string such as `"154600.00"`, so it is hashed as received and then parsed against our integer IDR amount. A mismatch of order, amount or currency is rejected and alerted.
 - Return `2xx` only after the event is durably stored. Midtrans does not retry on `2xx`, retries `500` once, `503` four times, `400/404` twice and other codes five times. Retries are limited, which is why reconciliation is required and not optional.
 - Payment event ordering is not guaranteed and duplicates happen. The state machine ignores stale or repeated transitions, keyed by `(order_id, transaction_status)` plus Midtrans' timestamps.
 - Only the backend decides state. The frontend result page reads the backend.

@@ -94,7 +94,7 @@ The application reads configuration from environment variables and **refuses to 
 | `JWT_ACTIVE_KID` | yes | key id used to sign |
 | `TOKEN_HMAC_KEY` / `TOKEN_HMAC_KID` | yes | key for hashing tokens at rest |
 | `PHONE_ENC_KEYS` / `PHONE_ENC_ACTIVE_KID` | yes | AES-256 keys for phone encryption |
-| `MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY` | yes | sandbox keys (local env files only, never committed) |
+| `MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY`, `MIDTRANS_SIGNATURE_KEY` (optional, defaults to the server key) | yes | sandbox keys (local env files only, never committed) |
 | `MIDTRANS_BASE_URL` | no | default `https://app.sandbox.midtrans.com` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | yes | Google SMTP, App Password |
 | `WEB_BASE_URL` | yes | used to build email links and the Midtrans finish URL |

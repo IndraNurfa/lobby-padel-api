@@ -288,3 +288,21 @@ func TestSMTPPort465IsRefusedWithAReason(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+func TestMidtransSignatureKey(t *testing.T) {
+	env := validEnv(t)
+	c, err := load(RoleAPI, env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := c.MidtransSignature.Reveal(); got != "test-server-key" {
+		t.Errorf("unset: got %q, want the server key (accounts from before the split)", got)
+	}
+	env["MIDTRANS_SIGNATURE_KEY"] = "test-signature-key"
+	if c, err = load(RoleAPI, env); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.MidtransSignature.Reveal(); got != "test-signature-key" {
+		t.Errorf("set: got %q", got)
+	}
+}

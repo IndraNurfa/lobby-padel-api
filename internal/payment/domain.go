@@ -92,13 +92,13 @@ type Notification struct {
 }
 
 // Sign is the signature Midtrans puts on a notification.
-func Sign(orderID, statusCode, grossAmount, serverKey string) string {
-	sum := sha512.Sum512([]byte(orderID + statusCode + grossAmount + serverKey))
+func Sign(orderID, statusCode, grossAmount, signatureKey string) string {
+	sum := sha512.Sum512([]byte(orderID + statusCode + grossAmount + signatureKey))
 	return hex.EncodeToString(sum[:])
 }
 
-func (n Notification) signedBy(serverKey string) bool {
-	want := Sign(n.OrderID, n.StatusCode, n.GrossAmount, serverKey)
+func (n Notification) signedBy(signatureKey string) bool {
+	want := Sign(n.OrderID, n.StatusCode, n.GrossAmount, signatureKey)
 	return subtle.ConstantTimeCompare([]byte(want), []byte(n.SignatureKey)) == 1
 }
 

@@ -43,14 +43,14 @@ func (h *harness) start(o order) order {
 	return o
 }
 
-// midtransNote is what Midtrans would send, signed with the test server key.
+// midtransNote is what Midtrans would send, signed with the signature secret key.
 func midtransNote(o order, status, amount string) obj {
 	code := map[string]string{"pending": "201", "deny": "202", "expire": "202"}[status]
 	if code == "" {
 		code = "200"
 	}
 	return obj{"order_id": o.id, "status_code": code, "gross_amount": amount,
-		"signature_key": payment.Sign(o.id, code, amount, "test"), "transaction_status": status,
+		"signature_key": payment.Sign(o.id, code, amount, "test-signature"), "transaction_status": status,
 		"transaction_id": "tx-" + o.id, "payment_type": "bank_transfer", "transaction_time": "2026-12-24 08:05:00"}
 }
 
@@ -422,5 +422,16 @@ func TestCancelAsksMidtransToCancel(t *testing.T) {
 	}
 	if len(h.mid.cancels) != 2 || h.mid.cancels[1] != o.id {
 		t.Errorf("cancel calls = %v", h.mid.cancels)
+	}
+}
+
+// Since 28 October 2026 Midtrans signs with the Signature Secret Key, so a
+// notification signed with the server key is not from Midtrans.
+func TestPaymentServerKeyDoesNotSign(t *testing.T) {
+	h := newHarness(t)
+	body := `{"order_id":"LP-x","status_code":"200","gross_amount":"1.00","transaction_status":"settlement","signature_key":"` +
+		payment.Sign("LP-x", "200", "1.00", "test") + `"}`
+	if got := h.hook(body); got != http.StatusUnauthorized {
+		t.Fatalf("signed with the server key = %d, want 401", got)
 	}
 }
