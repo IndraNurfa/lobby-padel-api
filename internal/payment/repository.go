@@ -259,3 +259,96 @@ func (p *Payments) Settled(ctx context.Context, bookingID uuid.UUID) (uuid.UUID,
 	}
 	return r.ID, r.Amount, res.RowsAffected == 1, nil
 }
+
+// AdminPayment is a payment as the venue sees it. It leaves out what opens the
+// payment page.
+type AdminPayment struct {
+	ID, BookingID    uuid.UUID
+	Provider, Status string
+	OrderID, Method  *string
+	Amount           int64
+	IsLate           bool
+	ReviewStatus     string
+	ReviewReason     *string
+	ReviewNote       *string
+	ReviewedBy       *uuid.UUID
+	ReviewedAt       *time.Time
+	CreatedAt        time.Time
+	PaidAt           *time.Time
+}
+
+// HistoryEntry is one status change of a payment.
+type HistoryEntry struct {
+	FromStatus     *string
+	ToStatus       string
+	Source         string
+	MidtransStatus *string
+	Note           *string
+	CreatedAt      time.Time
+}
+
+const adminColumns = `id, booking_id, provider, order_id, status, method, amount, is_late,
+	review_status, review_reason, review_note, reviewed_by, reviewed_at, created_at, paid_at`
+
+// adminQuery selects the payments of a venue; zero values do not filter.
+type adminQuery struct {
+	venueID                        uuid.UUID
+	status, provider, reviewStatus string
+	from, to                       *time.Time // created_at in [from, to)
+}
+
+func (p *Payments) adminList(ctx context.Context, f adminQuery, limit, offset int) ([]AdminPayment, int, error) {
+	where, args := "venue_id = ?", []any{f.venueID}
+	and := func(cond string, v any) { where, args = where+" AND "+cond, append(args, v) }
+	if f.status != "" {
+		and("status = ?", f.status)
+	}
+	if f.provider != "" {
+		and("provider = ?", f.provider)
+	}
+	if f.reviewStatus != "" {
+		and("review_status = ?", f.reviewStatus)
+	}
+	if f.from != nil {
+		and("created_at >= ?", *f.from)
+	}
+	if f.to != nil {
+		and("created_at < ?", *f.to)
+	}
+	var total int
+	if err := p.store.Conn(ctx).Raw("SELECT count(*) FROM payments WHERE "+where, args...).Scan(&total).Error; err != nil {
+		return nil, 0, fmt.Errorf("payment: admin count: %w", err)
+	}
+	var rows []AdminPayment
+	err := p.store.Conn(ctx).Raw("SELECT "+adminColumns+" FROM payments WHERE "+where+
+		" ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?", append(args, limit, offset)...).Scan(&rows).Error
+	if err != nil {
+		return nil, 0, fmt.Errorf("payment: admin list: %w", err)
+	}
+	return rows, total, nil
+}
+
+// adminByID returns a payment of the venue.
+func (p *Payments) adminByID(ctx context.Context, venueID, id uuid.UUID) (AdminPayment, bool, error) {
+	var rows []AdminPayment
+	err := p.store.Conn(ctx).Raw("SELECT "+adminColumns+" FROM payments WHERE venue_id = ? AND id = ?", venueID, id).
+		Scan(&rows).Error
+	if err != nil {
+		return AdminPayment{}, false, fmt.Errorf("payment: admin find: %w", err)
+	}
+	if len(rows) == 0 {
+		return AdminPayment{}, false, nil
+	}
+	return rows[0], true, nil
+}
+
+// historyOf lists the status changes of a payment, oldest first.
+func (p *Payments) historyOf(ctx context.Context, paymentID uuid.UUID) ([]HistoryEntry, error) {
+	var rows []HistoryEntry
+	err := p.store.Conn(ctx).Raw(`SELECT from_status, to_status, source, midtrans_status, note, created_at
+		FROM payment_history WHERE payment_id = ? ORDER BY created_at, id`, paymentID).Scan(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("payment: admin history: %w", err)
+	}
+	return rows, nil
+}
