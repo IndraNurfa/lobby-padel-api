@@ -25,6 +25,7 @@ import (
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/queue"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/redisx"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/scheduler"
+	"github.com/IndraNurfa/lobby-padel-api/internal/refund"
 )
 
 // jobDeps is what the worker and scheduler roles share.
@@ -85,7 +86,7 @@ func newJobDeps(ctx context.Context, cfg *config.Config, name string) (*jobDeps,
 	// Each feature that requests an email provides its data.
 	_, _, d.bookings = newBooking(bookingDeps{store: store, clock: clk, emails: d.mail})
 	d.payments = newPayment(cfg, store, clk, d.mail, d.bookings, nil)
-	bookingEmails(d.mail, d.bookings, d.payments, accounts, cfg.WebBaseURL)
+	bookingEmails(d.mail, d.bookings, d.payments, accounts, newRefunds(store, clk, d.mail), cfg.WebBaseURL)
 	d.mail.RegisterLoader("already_registered", func(ctx context.Context, n notification.Delivery) (string, notification.Data, error) {
 		if n.UserID == nil {
 			return "", nil, notification.ErrPermanent
@@ -100,8 +101,23 @@ func newJobDeps(ctx context.Context, cfg *config.Config, name string) (*jobDeps,
 	return d, nil
 }
 
-// reconcile queues a status check for each payment still pending.
+// checkLedger raises an event when the ledger and the pending refunds differ.
+func (d *jobDeps) checkLedger(ctx context.Context) error {
+	liability, pending, err := refund.CheckInvariant(ctx, d.store)
+	if err != nil || liability == pending {
+		return err
+	}
+	return d.events.Record(ctx, audit.Error, audit.LedgerInvariantBroken,
+		map[string]any{"liability": liability, "pending_refunds": pending})
+}
+
+// reconcile checks the ledger and queues a status check for each payment still
+// pending. One failing does not stop the other.
 func (d *jobDeps) reconcile(ctx context.Context) error {
+	return errors.Join(d.checkLedger(ctx), d.queueStatusChecks(ctx))
+}
+
+func (d *jobDeps) queueStatusChecks(ctx context.Context) error {
 	ids, err := d.payments.Due(ctx)
 	if err != nil {
 		return err

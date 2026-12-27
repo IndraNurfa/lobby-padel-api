@@ -22,6 +22,7 @@ import (
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/httpx"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/problem"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/ratelimit"
+	"github.com/IndraNurfa/lobby-padel-api/internal/refund"
 	"github.com/IndraNurfa/lobby-padel-api/internal/venue"
 )
 
@@ -56,19 +57,15 @@ type Payments interface {
 	CancelPending(ctx context.Context, bookingID uuid.UUID) error
 	// Summaries returns the latest payment of each booking that has one.
 	Summaries(ctx context.Context, bookingIDs []uuid.UUID) (map[uuid.UUID]PaymentSummary, error)
+	// Settled is the payment that confirmed the booking, if money arrived.
+	Settled(ctx context.Context, bookingID uuid.UUID) (id uuid.UUID, amount int64, ok bool, err error)
 }
 
-// Refunds decides the refund of a cancelled paid booking, inside the
-// cancellation's transaction.
+// Refunds records the refunds of cancelled paid bookings.
 type Refunds interface {
-	OnCancel(ctx context.Context, b Booking, by Actor) (*RefundSummary, error)
+	Owe(ctx context.Context, r refund.Refund) error
+	Summaries(ctx context.Context, bookingIDs []uuid.UUID) (map[uuid.UUID]refund.Summary, error)
 }
-
-// NoRefunds records nothing. M8 replaces it with the refund rules.
-type NoRefunds struct{}
-
-// OnCancel implements Refunds.
-func (NoRefunds) OnCancel(context.Context, Booking, Actor) (*RefundSummary, error) { return nil, nil }
 
 // Deps wires a Service. Limiter may be nil (no rate limit); the scheduler and
 // worker roles leave Users, Payments, Refunds and Phones unset.
@@ -397,9 +394,8 @@ func (s *Service) Cancel(ctx context.Context, id uuid.UUID, reason string) (View
 		if err := s.d.Payments.CancelPending(ctx, b.ID); err != nil {
 			return err
 		}
-		var refund *RefundSummary
 		if from == Confirmed {
-			if refund, err = s.d.Refunds.OnCancel(ctx, b, actor); err != nil {
+			if err := s.refund(ctx, b, actor); err != nil {
 				return err
 			}
 			if err := s.d.Claims.emails.Request(ctx, *b.UserID, templateCancelled, templateCancelled+":"+b.ID.String()); err != nil {
@@ -418,10 +414,32 @@ func (s *Service) Cancel(ctx context.Context, id uuid.UUID, reason string) (View
 			return err
 		}
 		out = views[0]
-		out.Refund = refund
 		return nil
 	})
 	return out, err
+}
+
+// refund records what a cancelled paid booking owes (LLD 03 section 3.4): an
+// admin's cancellation always the full amount, a player's only when the start
+// is strictly further away than the venue's cutoff.
+func (s *Service) refund(ctx context.Context, b Booking, by Actor) error {
+	paymentID, amount, paid, err := s.d.Payments.Settled(ctx, b.ID)
+	if err != nil || !paid {
+		return err
+	}
+	r := refund.Refund{VenueID: b.VenueID, BookingID: b.ID, PaymentID: paymentID, Amount: amount,
+		Status: refund.Pending, Reason: refund.AdminCancel}
+	if by == ActorPlayer {
+		settings, err := s.d.Venue.Settings(ctx)
+		if err != nil {
+			return err
+		}
+		r.Reason = refund.PlayerCancel
+		if b.StartsAt.Sub(s.d.Clock.Now()) <= time.Duration(settings.RefundCutoffHours)*time.Hour {
+			r.Status = refund.NotEligible
+		}
+	}
+	return s.d.Refunds.Owe(ctx, r)
 }
 
 // ForPayment locks the caller's own booking for the rest of the transaction.
@@ -507,6 +525,7 @@ type Notice struct {
 	Start, End       time.Time
 	Total            int64
 	CancelledByOwner bool
+	Refund           *RefundSummary
 }
 
 // Notice returns the current facts of an online booking.
@@ -522,7 +541,15 @@ func (s *Service) Notice(ctx context.Context, id uuid.UUID) (Notice, error) {
 	if err != nil {
 		return Notice{}, err
 	}
-	return Notice{UserID: *b.UserID, Status: b.Status, Court: courts[b.CourtID].Name,
+	refunds, err := s.d.Refunds.Summaries(ctx, []uuid.UUID{b.ID})
+	if err != nil {
+		return Notice{}, err
+	}
+	var owed *RefundSummary
+	if r, ok := refunds[b.ID]; ok {
+		owed = &RefundSummary{Status: r.Status, Amount: r.Amount}
+	}
+	return Notice{Refund: owed, UserID: *b.UserID, Status: b.Status, Court: courts[b.CourtID].Name,
 		Start: b.StartsAt, End: b.EndsAt, Total: b.TotalAmount,
 		CancelledByOwner: b.CancelledBy != nil && *b.CancelledBy == *b.UserID}, nil
 }
@@ -559,13 +586,21 @@ func (s *Service) views(ctx context.Context, list []Booking) ([]View, error) {
 	if err != nil {
 		return nil, err
 	}
+	refunds, err := s.d.Refunds.Summaries(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]View, len(list))
 	for i, b := range list {
 		var p *PaymentSummary
 		if found, ok := payments[b.ID]; ok {
 			p = &found
 		}
-		out[i] = s.view(b, courts[b.CourtID], p, nil)
+		var r *RefundSummary
+		if found, ok := refunds[b.ID]; ok {
+			r = &RefundSummary{Status: found.Status, Amount: found.Amount}
+		}
+		out[i] = s.view(b, courts[b.CourtID], p, r)
 	}
 	return out, nil
 }
