@@ -107,12 +107,14 @@ const (
 )
 
 // cashByKey sums the entries that moved money, grouped by byDay or byMethod.
+// A REVERSAL carries the opposite sign of the entry it corrects, so it reduces
+// that side instead of counting on the other one, as in v_revenue_daily.
 func cashByKey(ctx context.Context, store *db.Store, q ledgerQuery, key string) ([]cashRow, error) {
 	where, args := q.where()
 	var rows []cashRow
 	err := store.Conn(ctx).Raw("SELECT "+key+` AS key,
-		COALESCE(SUM(l.cash_delta) FILTER (WHERE l.cash_delta > 0), 0)::bigint AS cash_in,
-		COALESCE(-SUM(l.cash_delta) FILTER (WHERE l.cash_delta < 0), 0)::bigint AS refunds_paid`+
+		COALESCE(SUM(l.cash_delta) FILTER (WHERE (l.cash_delta > 0) <> (l.entry_type = 'REVERSAL')), 0)::bigint AS cash_in,
+		COALESCE(-SUM(l.cash_delta) FILTER (WHERE (l.cash_delta < 0) <> (l.entry_type = 'REVERSAL')), 0)::bigint AS refunds_paid`+
 		ledgerFrom+where+" AND l.cash_delta <> 0 GROUP BY 1 ORDER BY 1", args...).Scan(&rows).Error
 	if err != nil {
 		return nil, fmt.Errorf("refund: ledger summary: %w", err)

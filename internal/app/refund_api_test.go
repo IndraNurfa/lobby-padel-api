@@ -161,3 +161,24 @@ func TestRefundEmails(t *testing.T) {
 		t.Fatalf("notice = %+v, %v", n.Refund, err)
 	}
 }
+
+// The ledger endpoints through the router, and a correction of a payment: it
+// lowers the money received, it is not a refund (view v_revenue_daily).
+func TestLedgerThroughTheAPI(t *testing.T) {
+	h := newHarness(t)
+	o := h.paid(0)
+	price := float64(250000)
+	h.exec(`INSERT INTO ledger_entries (id, venue_id, entry_type, cash_delta, reverses_entry_id, note, occurred_at)
+		SELECT $1, venue_id, 'REVERSAL', -cash_delta, id, 'typo', occurred_at FROM ledger_entries WHERE booking_id=$2`,
+		uuid.NewString(), o.booking)
+
+	sum := h.call("admin", "GET", "/v1/admin/ledger/summary", "", 200)
+	if sum["cash_in"] != 0.0 || sum["refunds_paid"] != 0.0 || sum["net_cash"] != 0.0 {
+		t.Errorf("after a reversal of %v: %v", price, sum)
+	}
+	if got := items(h.call("admin", "GET", "/v1/admin/ledger?entry_type=REVERSAL", "", 200)); len(got) != 1 {
+		t.Errorf("ledger = %v", got)
+	}
+	h.call(o.player, "GET", "/v1/admin/ledger", "", 403)
+	h.call(o.player, "GET", "/v1/admin/ledger/export.csv", "", 403)
+}

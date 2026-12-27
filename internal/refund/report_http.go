@@ -25,7 +25,7 @@ type ReportHandler struct{ store *db.Store }
 // NewReportHandler returns a ReportHandler.
 func NewReportHandler(store *db.Store) ReportHandler { return ReportHandler{store} }
 
-var entryTypes = []string{PaymentReceived, OfflinePaymentRecorded, "REFUND_OWED", "REFUND_PAID", "REVERSAL"}
+var entryTypes = []string{PaymentReceived, OfflinePaymentRecorded, Owed, Paid, "REVERSAL"}
 
 func value(s *string) string {
 	if s == nil {
