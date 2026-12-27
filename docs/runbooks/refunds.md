@@ -1,0 +1,38 @@
+# Refunds and ledger
+
+The system never moves money. It records what is owed; an admin pays it outside the system and marks it paid.
+
+## When a refund exists
+
+| What happened | Refund |
+|---|---|
+| Player cancels a paid booking more than `refund_cutoff_hours` before the start | `REFUND_PENDING`, full amount |
+| Player cancels at or inside the cutoff | `NOT_ELIGIBLE`, recorded only |
+| Admin cancels a paid booking | `REFUND_PENDING`, full amount |
+| Unpaid hold cancelled or expired | none |
+| Late or wrong-amount payment, admin answers `REFUND_OWED` | `REFUND_PENDING`, the amount received |
+
+## Paying a refund
+
+1. `GET /v1/admin/refunds` lists what is waiting.
+2. Refund the money in the Midtrans dashboard (or hand it back).
+3. `POST /v1/admin/refunds/{id}/resolve` with `reference` (required) and `note`. The player gets an email. This works once; a second call answers 409.
+
+## Late payments
+
+`GET /v1/admin/payments?review_status=NEEDS_REVIEW`, then `POST /v1/admin/payments/{id}/review` with `action` (`REFUND_OWED` or `NO_REFUND`) and a `note`.
+
+## Ledger
+
+`/v1/admin/ledger`, `/summary` and `/export.csv`. Entries are never changed or deleted. There is no endpoint to write a `REVERSAL` correction yet.
+
+## `LEDGER_INVARIANT_BROKEN`
+
+Checked every 5 minutes (`ledger_invariant_ok` is 0). The refunds the ledger says are owed differ from the sum of `REFUND_PENDING` refunds, which means a bug or a manual change in the database. Do not edit ledger rows. Find the refund without a matching entry:
+
+```sql
+SELECT r.id, r.status, r.amount, coalesce(sum(l.refund_liability_delta), 0) AS in_ledger
+FROM refunds r LEFT JOIN ledger_entries l ON l.refund_id = r.id
+GROUP BY r.id
+HAVING coalesce(sum(l.refund_liability_delta), 0) <> CASE WHEN r.status = 'REFUND_PENDING' THEN r.amount ELSE 0 END;
+```
