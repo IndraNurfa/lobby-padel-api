@@ -43,16 +43,19 @@ const (
 
 // providerStatus maps a Midtrans transaction status. Empty means it does not
 // change a payment (refunds and anything unknown).
-func providerStatus(status, fraud string) Status {
+//
+// The notification signature covers the status code but not the transaction or
+// fraud status, so only the signed code 200 can mean that money arrived.
+func providerStatus(status, code, fraud string) Status {
 	switch status {
 	case "pending":
 		return Pending
 	case "settlement":
-		if fraud == "" || fraud == "accept" {
+		if code == "200" && (fraud == "" || fraud == "accept") {
 			return Paid
 		}
 	case "capture":
-		if fraud == "accept" {
+		if code == "200" && fraud == "accept" {
 			return Paid
 		}
 	case "deny", "failure":

@@ -452,3 +452,18 @@ func TestWebhookAnswersOK(t *testing.T) {
 		}
 	}
 }
+
+// The signature covers status_code but not transaction_status, so a genuine
+// pending, denied or expired notification edited to "settlement" still verifies.
+func TestEditedStatusDoesNotConfirm(t *testing.T) {
+	h := newHarness(t)
+	o := h.pay(0)
+	for _, real := range []string{"pending", "deny", "expire"} {
+		forged := midtransNote(o, real, o.amount)
+		forged["transaction_status"] = "settlement"
+		h.notify(forged, 200)
+		h.want(o, "PENDING/-/PENDING_PAYMENT")
+	}
+	h.notify(midtransNote(o, "settlement", o.amount), 200)
+	h.want(o, "PAID/-/CONFIRMED")
+}

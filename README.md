@@ -2,7 +2,7 @@
 
 Backend for Lobby Padel court booking: a modular monolith in Go (Gin, GORM inside repositories only), PostgreSQL, Redis, Midtrans Snap (sandbox). The legacy system is a behavior reference only.
 
-Status: **M7 payments.** Accounts, venue and courts, availability, bookings, email and Midtrans payments work against a fake Midtrans in the tests; the real sandbox has not been checked yet ([payments runbook](docs/runbooks/payments.md)). Refunds (M8) are not built. Design lives in [`docs/planning`](docs/planning) (start with `05-engineering-roadmap.md` and `04-lld/README.md`).
+Status: **M7 payments.** Accounts, venue and courts, availability, bookings, email and Midtrans payments work; a BCA virtual account payment has been checked against the real sandbox, the other methods not yet ([payments runbook](docs/runbooks/payments.md)). Refunds (M8) are not built. Design lives in [`docs/planning`](docs/planning) (start with `05-engineering-roadmap.md` and `04-lld/README.md`).
 
 ## Requirements
 

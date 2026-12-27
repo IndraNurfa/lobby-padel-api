@@ -210,7 +210,7 @@ func (s *Service) apply(ctx context.Context, paymentID uuid.UUID, n Notification
 		if p, _, err = s.d.Repo.one(ctx, "id = ? FOR UPDATE", paymentID); err != nil {
 			return err
 		}
-		to := providerStatus(n.TransactionStatus, n.FraudStatus)
+		to := providerStatus(n.TransactionStatus, n.StatusCode, n.FraudStatus)
 		if !moves(p.Status, to) {
 			switch n.TransactionStatus {
 			case "refund", "partial_refund", "chargeback":

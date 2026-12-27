@@ -12,27 +12,32 @@ import (
 // LLD 03 section 1.2: how a Midtrans status maps to ours.
 func TestProviderStatus(t *testing.T) {
 	for _, tc := range []struct {
-		status, fraud string
-		want          Status
+		status, code, fraud string
+		want                Status
 	}{
-		{"pending", "", Pending},
-		{"settlement", "", Paid},
-		{"settlement", "accept", Paid},
-		{"settlement", "deny", ""},
-		{"capture", "accept", Paid},
-		{"capture", "challenge", ""},
-		{"capture", "", ""},
-		{"deny", "", Failed},
-		{"failure", "", Failed},
-		{"cancel", "", Cancelled},
-		{"expire", "", Expired},
-		{"refund", "", ""},
-		{"partial_refund", "", ""},
-		{"chargeback", "", ""},
-		{"something new", "", ""},
+		{"pending", "200", "", Pending},
+		{"settlement", "200", "", Paid},
+		{"settlement", "200", "accept", Paid},
+		{"settlement", "200", "deny", ""},
+		{"capture", "200", "accept", Paid},
+		{"capture", "200", "challenge", ""},
+		{"capture", "200", "", ""},
+		{"deny", "200", "", Failed},
+		{"failure", "200", "", Failed},
+		{"cancel", "200", "", Cancelled},
+		{"expire", "200", "", Expired},
+		{"refund", "200", "", ""},
+		{"partial_refund", "200", "", ""},
+		{"chargeback", "200", "", ""},
+		{"something new", "200", "", ""},
+		// Signed codes of a pending, denied or expired transaction.
+		{"settlement", "201", "", ""},
+		{"settlement", "202", "accept", ""},
+		{"capture", "201", "accept", ""},
+		{"settlement", "", "", ""},
 	} {
-		if got := providerStatus(tc.status, tc.fraud); got != tc.want {
-			t.Errorf("%s/%s = %q, want %q", tc.status, tc.fraud, got, tc.want)
+		if got := providerStatus(tc.status, tc.code, tc.fraud); got != tc.want {
+			t.Errorf("%s/%s/%s = %q, want %q", tc.status, tc.code, tc.fraud, got, tc.want)
 		}
 	}
 }
