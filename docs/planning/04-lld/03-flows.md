@@ -180,7 +180,7 @@ sequenceDiagram
   participant A as API
   participant DB as PostgreSQL
   M->>A: POST notification
-  A->>A: read raw body (max 64 KB), parse, compute SHA512(order_id+status_code+gross_amount+ServerKey)
+  A->>A: read raw body (max 64 KB), parse, compute SHA512(order_id+status_code+gross_amount+SignatureSecretKey)
   alt signature invalid
     A->>DB: system_event WEBHOOK_SIGNATURE_INVALID (WARN)
     A-->>M: 401

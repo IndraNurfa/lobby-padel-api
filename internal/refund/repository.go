@@ -13,7 +13,10 @@ import (
 )
 
 // Entry types of the ledger used so far.
-const OfflinePaymentRecorded = "OFFLINE_PAYMENT_RECORDED"
+const (
+	OfflinePaymentRecorded = "OFFLINE_PAYMENT_RECORDED"
+	PaymentReceived        = "PAYMENT_RECEIVED"
+)
 
 // Entry is one money movement. The ledger is append-only.
 type Entry struct {
@@ -34,7 +37,7 @@ func (l *Ledger) Record(ctx context.Context, e Entry) error {
 	recorder := uuid.NullUUID{UUID: e.RecordedBy, Valid: e.RecordedBy != uuid.Nil}
 	err := l.store.Conn(ctx).Exec(`INSERT INTO ledger_entries
 		(id, venue_id, entry_type, cash_delta, method, booking_id, payment_id, recorded_by, occurred_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		VALUES (?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?)`,
 		uuid.Must(uuid.NewV7()), e.VenueID, e.Type, e.CashDelta, e.Method, e.BookingID, e.PaymentID, recorder, e.OccurredAt).Error
 	if err != nil {
 		return fmt.Errorf("refund: ledger %s: %w", e.Type, err)

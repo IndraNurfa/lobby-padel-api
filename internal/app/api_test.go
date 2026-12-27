@@ -35,7 +35,7 @@ func env(dbURL, redisURL string) map[string]string {
 		"JWT_KEYS": string(keys), "JWT_ACTIVE_KID": "k1",
 		"TOKEN_HMAC_KEY": b64(32, 2), "TOKEN_HMAC_KID": "h1",
 		"PHONE_ENC_KEYS": string(phone), "PHONE_ENC_ACTIVE_KID": "1",
-		"MIDTRANS_SERVER_KEY": "test", "MIDTRANS_CLIENT_KEY": "test",
+		"MIDTRANS_SERVER_KEY": "test", "MIDTRANS_SIGNATURE_KEY": "test-signature", "MIDTRANS_CLIENT_KEY": "test",
 		"SMTP_HOST": "smtp.example.test", "SMTP_PORT": "587", "SMTP_USERNAME": "u",
 		"SMTP_PASSWORD": "p", "SMTP_FROM": "a@example.test", "WEB_BASE_URL": "http://localhost:3000",
 	}

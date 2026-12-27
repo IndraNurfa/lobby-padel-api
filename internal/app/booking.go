@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -13,8 +14,10 @@ import (
 	"github.com/IndraNurfa/lobby-padel-api/internal/notification"
 	"github.com/IndraNurfa/lobby-padel-api/internal/payment"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/clock"
+	"github.com/IndraNurfa/lobby-padel-api/internal/platform/config"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/crypto"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/db"
+	"github.com/IndraNurfa/lobby-padel-api/internal/platform/outbox"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/ratelimit"
 	"github.com/IndraNurfa/lobby-padel-api/internal/refund"
 	"github.com/IndraNurfa/lobby-padel-api/internal/venue"
@@ -31,20 +34,58 @@ type bookingDeps struct {
 	limiter *ratelimit.Limiter
 }
 
+var ruleNotification = ratelimit.Rule{Scope: "midtrans_webhook", Limit: 600, Window: time.Minute, OnDown: ratelimit.FailOpen}
+
+// newPayment wires the Midtrans side of the payment module.
+func newPayment(cfg *config.Config, store *db.Store, clk clock.Clock, emails booking.Emails,
+	bookings *booking.Service, limiter *ratelimit.Limiter) *payment.Service {
+	ledger := refund.NewLedger(store)
+	return payment.NewService(payment.Deps{
+		Store: store, Repo: payment.New(store, ledger, outbox.NewWriter(store, clk)), Bookings: bookings,
+		Ledger: ledger, Events: audit.NewSystemEvents(store, clk), Emails: emails, Clock: clk, Limiter: limiter,
+		Provider: payment.ProviderConfig{ServerKey: cfg.MidtransKey.Reveal(), SignatureKey: cfg.MidtransSignature.Reveal(), SnapURL: cfg.MidtransBase, APIURL: cfg.MidtransAPI},
+		WebURL:   cfg.WebBaseURL,
+	})
+}
+
 // newBooking wires the venue and booking modules.
 func newBooking(d bookingDeps) (*booking.Claims, *venue.Service, *booking.Service) {
 	claims := booking.NewClaims(d.store, d.clock, d.emails)
 	venues := venue.NewService(d.store, claims, d.clock)
 	return claims, venues, booking.NewService(booking.Deps{
 		Store: d.store, Claims: claims, Venue: venues, Clock: d.clock, Audit: audit.NewRepository(d.store),
-		Users: d.users, Payments: payment.New(d.store, refund.NewLedger(d.store)), Refunds: booking.NoRefunds{},
+		Users: d.users, Payments: payment.New(d.store, refund.NewLedger(d.store), outbox.NewWriter(d.store, d.clock)), Refunds: booking.NoRefunds{},
 		Phones: d.phones, Limiter: d.limiter,
 	})
 }
 
 // bookingEmails provides the data of the booking emails. Facts are read when
 // the email is sent; the booking id comes from the dedupe key.
-func bookingEmails(mail *notification.Service, bookings *booking.Service, accounts *identity.Service, webURL string) {
+func bookingEmails(mail *notification.Service, bookings *booking.Service, payments *payment.Service,
+	accounts *identity.Service, webURL string) {
+	// The late payment email is keyed by payment, not by booking.
+	mail.RegisterLoader("payment_late", func(ctx context.Context, d notification.Delivery) (string, notification.Data, error) {
+		_, raw, _ := strings.Cut(d.DedupeKey, ":")
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			return "", nil, notification.ErrPermanent
+		}
+		p, err := payments.Notice(ctx, id)
+		if err != nil {
+			return "", nil, errors.Join(errors.New("payment email: could not load the payment"), err)
+		}
+		n, err := bookings.Notice(ctx, p.BookingID)
+		if err != nil {
+			return "", nil, errors.Join(errors.New("payment email: could not load the booking"), err)
+		}
+		email, name, err := accounts.Recipient(ctx, n.UserID)
+		if err != nil {
+			return "", nil, err
+		}
+		return email, notification.PaymentLate{Amount: p.Amount,
+			Booking: notification.Booking{Name: name, Court: n.Court, Start: n.Start, End: n.End}}, nil
+	})
+
 	load := func(template string, data func(booking.Notice, notification.Booking, string) notification.Data) {
 		mail.RegisterLoader(template, func(ctx context.Context, d notification.Delivery) (string, notification.Data, error) {
 			_, raw, ok := strings.Cut(d.DedupeKey, ":")

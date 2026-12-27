@@ -24,8 +24,10 @@ For local work, copy `.env.example` to `.env` (git-ignored) and run `make run`.
 | `PHONE_ENC_KEYS` | yes | | non-migrate | JSON object `{"1":"base64key"}`; ids are integers 1 to 255 (one byte in the ciphertext), each key exactly 32 bytes (AES-256) |
 | `PHONE_ENC_ACTIVE_KID` | yes | | non-migrate | id used to encrypt; must be in `PHONE_ENC_KEYS` |
 | `MIDTRANS_SERVER_KEY` | yes | | non-migrate | sandbox server key. Local env file only |
+| `MIDTRANS_SIGNATURE_KEY` | no | the server key | non-migrate | Signature Secret Key, verifies notifications. Needed once it differs from the server key. Local env file only |
 | `MIDTRANS_CLIENT_KEY` | yes | | non-migrate | sandbox client key |
-| `MIDTRANS_BASE_URL` | no | `https://app.sandbox.midtrans.com` | non-migrate | http or https URL |
+| `MIDTRANS_BASE_URL` | no | `https://app.sandbox.midtrans.com` | non-migrate | http or https URL; Snap, which creates payment pages |
+| `MIDTRANS_API_URL` | no | `https://api.sandbox.midtrans.com` | non-migrate | http or https URL; status and cancel |
 | `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_FROM` | yes | | non-migrate | Google SMTP account and sender |
 | `SMTP_PORT` | yes | | non-migrate | STARTTLS port; use 587 (465 is refused) |
 | `SMTP_PASSWORD` | yes | | non-migrate | Google App Password. Local env file only |

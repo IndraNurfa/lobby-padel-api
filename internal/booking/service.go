@@ -51,6 +51,9 @@ type Payments interface {
 	// RecordOffline stores a paid offline payment with its history and ledger
 	// entry, inside the current transaction.
 	RecordOffline(ctx context.Context, p OfflinePayment) error
+	// CancelPending asks for the unfinished online payment of a cancelled
+	// booking to be stopped, inside the current transaction.
+	CancelPending(ctx context.Context, bookingID uuid.UUID) error
 	// Summaries returns the latest payment of each booking that has one.
 	Summaries(ctx context.Context, bookingIDs []uuid.UUID) (map[uuid.UUID]PaymentSummary, error)
 }
@@ -391,6 +394,9 @@ func (s *Service) Cancel(ctx context.Context, id uuid.UUID, reason string) (View
 			return err
 		}
 		b.Status, b.HoldExpiresAt = Cancelled, nil
+		if err := s.d.Payments.CancelPending(ctx, b.ID); err != nil {
+			return err
+		}
 		var refund *RefundSummary
 		if from == Confirmed {
 			if refund, err = s.d.Refunds.OnCancel(ctx, b, actor); err != nil {
@@ -416,6 +422,21 @@ func (s *Service) Cancel(ctx context.Context, id uuid.UUID, reason string) (View
 		return nil
 	})
 	return out, err
+}
+
+// ForPayment locks the caller's own booking for the rest of the transaction.
+func (s *Service) ForPayment(ctx context.Context, id uuid.UUID) (Booking, error) {
+	return s.owned(ctx, id, true)
+}
+
+// Lock locks any booking for the rest of the transaction. It is for the
+// payment module, which has no caller to check.
+func (s *Service) Lock(ctx context.Context, id uuid.UUID) (Booking, error) {
+	b, ok, err := s.d.Claims.find(ctx, id, true)
+	if err == nil && !ok {
+		err = notFound()
+	}
+	return b, err
 }
 
 // Confirm makes a paid hold permanent. It fails when the deadline has passed

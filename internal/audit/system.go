@@ -18,6 +18,14 @@ const (
 	SchedulerLoopFailed = "SCHEDULER_LOOP_FAILED"
 	SystemEventsPurged  = "SYSTEM_EVENTS_PURGED"
 
+	WebhookReceived            = "WEBHOOK_RECEIVED"
+	WebhookSignatureInvalid    = "WEBHOOK_SIGNATURE_INVALID"
+	WebhookUnknownOrder        = "WEBHOOK_UNKNOWN_ORDER"
+	PaymentAmountMismatch      = "PAYMENT_AMOUNT_MISMATCH"
+	PaymentLate                = "PAYMENT_LATE"
+	ReconciliationFixed        = "RECONCILIATION_FIXED"
+	MidtransRefundNotification = "MIDTRANS_REFUND_NOTIFICATION"
+
 	RateLimitLockout       = "RATE_LIMIT_LOCKOUT"
 	LoginFailuresSpike     = "LOGIN_FAILURES_SPIKE"
 	RefreshReuseDetected   = "REFRESH_REUSE_DETECTED"

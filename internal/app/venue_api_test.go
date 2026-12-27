@@ -52,6 +52,7 @@ type harness struct {
 	courts []string // ids of Court 1..4
 	ids    testIdentity
 	env    map[string]string // to start other roles on the same data
+	mid    *fakeMidtrans
 }
 
 func wib(day, hour int) time.Time { return time.Date(2026, 12, day, hour, 0, 0, 0, clock.Jakarta) }
@@ -79,6 +80,8 @@ func newHarness(t *testing.T, authn ...auth.Authenticator) *harness {
 	}
 	mr := miniredis.RunT(t)
 	h.env = env(d.AppURL, "redis://"+mr.Addr()+"/0")
+	h.mid = newFakeMidtrans(t)
+	h.env["MIDTRANS_BASE_URL"], h.env["MIDTRANS_API_URL"] = h.mid.url, h.mid.url
 	h.a, err = NewAPI(context.Background(), load(t, h.env),
 		testLogger(&bytes.Buffer{}), "test", WithClock(h.clk), WithAuthenticator(a))
 	if err != nil {

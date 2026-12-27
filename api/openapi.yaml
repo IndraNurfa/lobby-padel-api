@@ -209,6 +209,39 @@ paths:
               schema: {$ref: "#/components/schemas/BookingList"}
         default:
           $ref: "#/components/responses/Problem"
+  /v1/bookings/{id}/payment:
+    post:
+      operationId: startPayment
+      tags: [payments]
+      summary: Start or resume the payment of a held booking
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Checkout"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/payments:
+    get:
+      operationId: listPayments
+      tags: [payments]
+      summary: Own payment history
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: page_size, in: query, schema: {type: integer}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PaymentList"}
+        default:
+          $ref: "#/components/responses/Problem"
   /v1/admin/bookings/walk-in:
     post:
       operationId: adminCreateWalkIn
@@ -949,6 +982,33 @@ components:
       required: [items, page, page_size, total]
       properties:
         items: {type: array, items: {$ref: "#/components/schemas/Booking"}}
+        page: {type: integer}
+        page_size: {type: integer}
+        total: {type: integer}
+    Checkout:
+      type: object
+      required: [snap_token, redirect_url, expires_at]
+      properties:
+        snap_token: {type: string}
+        redirect_url: {type: string}
+        expires_at: {type: string, format: date-time}
+    Payment:
+      type: object
+      required: [id, booking_id, provider, status, method, amount, created_at, paid_at]
+      properties:
+        id: {type: string, format: uuid}
+        booking_id: {type: string, format: uuid}
+        provider: {type: string, description: "MIDTRANS or OFFLINE"}
+        status: {type: string, description: "PENDING, PAID, FAILED, CANCELLED or EXPIRED"}
+        method: {type: string, nullable: true}
+        amount: {type: integer, format: int64}
+        created_at: {type: string, format: date-time}
+        paid_at: {type: string, format: date-time, nullable: true}
+    PaymentList:
+      type: object
+      required: [items, page, page_size, total]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/Payment"}}
         page: {type: integer}
         page_size: {type: integer}
         total: {type: integer}
