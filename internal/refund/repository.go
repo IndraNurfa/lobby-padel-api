@@ -49,18 +49,6 @@ func (l *Ledger) Record(ctx context.Context, e Entry) error {
 	return nil
 }
 
-// Received is the money that arrived for a payment, which for a wrong amount
-// differs from what was asked.
-func (s *Service) Received(ctx context.Context, paymentID uuid.UUID) (int64, error) {
-	var sum int64
-	err := s.d.Store.Conn(ctx).Raw(`SELECT coalesce(sum(cash_delta), 0) FROM ledger_entries
-		WHERE payment_id = ? AND entry_type = ?`, paymentID, PaymentReceived).Scan(&sum).Error
-	if err != nil {
-		return 0, fmt.Errorf("refund: received: %w", err)
-	}
-	return sum, nil
-}
-
 // Summaries returns the refund to show for each booking that has one: that of
 // its cancellation before that of a late payment.
 func (s *Service) Summaries(ctx context.Context, bookingIDs []uuid.UUID) (map[uuid.UUID]Summary, error) {
@@ -161,4 +149,17 @@ func (s *Service) list(ctx context.Context, venueID uuid.UUID, status string, pa
 		return nil, 0, fmt.Errorf("refund: list: %w", err)
 	}
 	return out, total, nil
+}
+
+// pendingAge counts the pending refunds and finds the oldest one.
+func pendingAge(ctx context.Context, store *db.Store) (int64, *time.Time, error) {
+	var out struct {
+		N      int64
+		Oldest *time.Time
+	}
+	err := store.Conn(ctx).Raw(`SELECT count(*) AS n, min(created_at) AS oldest FROM refunds WHERE status = ?`, Pending).Scan(&out).Error
+	if err != nil {
+		return 0, nil, fmt.Errorf("refund: pending: %w", err)
+	}
+	return out.N, out.Oldest, nil
 }

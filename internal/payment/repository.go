@@ -352,3 +352,14 @@ func (p *Payments) historyOf(ctx context.Context, paymentID uuid.UUID) ([]Histor
 	}
 	return rows, nil
 }
+
+// resolveReview closes a payment that waits for review. done is false when it
+// does not.
+func (p *Payments) resolveReview(ctx context.Context, id uuid.UUID, status, note string, by uuid.UUID, now time.Time) (bool, error) {
+	res := p.store.Conn(ctx).Exec(`UPDATE payments SET review_status = ?, review_note = ?, reviewed_by = ?, reviewed_at = ?
+		WHERE id = ? AND review_status = 'NEEDS_REVIEW'`, status, note, by, now, id)
+	if res.Error != nil {
+		return false, fmt.Errorf("payment: review: %w", res.Error)
+	}
+	return res.RowsAffected == 1, nil
+}

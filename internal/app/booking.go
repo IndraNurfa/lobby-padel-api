@@ -42,7 +42,7 @@ func newPayment(cfg *config.Config, store *db.Store, clk clock.Clock, emails boo
 	ledger := refund.NewLedger(store)
 	return payment.NewService(payment.Deps{
 		Store: store, Repo: payment.New(store, ledger, outbox.NewWriter(store, clk)), Bookings: bookings,
-		Ledger: ledger, Events: audit.NewSystemEvents(store, clk), Emails: emails, Clock: clk, Limiter: limiter,
+		Ledger: ledger, Refunds: newRefunds(store, clk, emails), Audit: audit.NewRepository(store), Events: audit.NewSystemEvents(store, clk), Emails: emails, Clock: clk, Limiter: limiter,
 		Provider: payment.ProviderConfig{ServerKey: cfg.MidtransKey.Reveal(), SignatureKey: cfg.MidtransSignature.Reveal(), SnapURL: cfg.MidtransBase, APIURL: cfg.MidtransAPI},
 		WebURL:   cfg.WebBaseURL,
 	})

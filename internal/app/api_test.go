@@ -98,7 +98,8 @@ func TestAPILifecycle(t *testing.T) {
 	// metrics are on the other port only
 	if code, body, _ := get(t, "http://"+a.MetricsAddr()+"/metrics"); code != 200 ||
 		!strings.Contains(body, `http_requests_total{method="GET",route="/healthz",status_class="2xx"}`) ||
-		!strings.Contains(body, "db_pool_in_use") {
+		!strings.Contains(body, "db_pool_in_use") || !strings.Contains(body, "\nledger_invariant_ok 1\n") ||
+		!strings.Contains(body, "\nrefunds_pending 0\n") || !strings.Contains(body, "\nrefunds_pending_oldest_age_seconds 0\n") {
 		t.Errorf("metrics: %d\n%s", code, body)
 	}
 	if code, _, _ := get(t, base+"/metrics"); code != 404 {

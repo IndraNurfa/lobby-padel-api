@@ -25,6 +25,7 @@ const (
 	PaymentLate                = "PAYMENT_LATE"
 	ReconciliationFixed        = "RECONCILIATION_FIXED"
 	MidtransRefundNotification = "MIDTRANS_REFUND_NOTIFICATION"
+	LedgerInvariantBroken      = "LEDGER_INVARIANT_BROKEN"
 
 	RateLimitLockout       = "RATE_LIMIT_LOCKOUT"
 	LoginFailuresSpike     = "LOGIN_FAILURES_SPIKE"

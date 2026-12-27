@@ -28,6 +28,8 @@ type Deps struct {
 	Repo     *Payments
 	Bookings *booking.Service
 	Ledger   *refund.Ledger
+	Refunds  *refund.Service // only the API reviews payments
+	Audit    *audit.Repository
 	Events   *audit.SystemEvents
 	Emails   booking.Emails
 	Clock    clock.Clock

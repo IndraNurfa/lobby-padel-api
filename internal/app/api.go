@@ -106,6 +106,8 @@ func NewAPI(ctx context.Context, cfg *config.Config, log *slog.Logger, version s
 		return metrics.PoolStats{InUse: st.InUse, WaitDuration: st.WaitDuration}
 	})
 
+	refund.RegisterMetrics(reg, store, o.clock)
+
 	router := httpx.NewRouter(httpx.RouterOptions{
 		Logger: log, TrustedProxies: cfg.TrustedProxies,
 		Tracing: []gin.HandlerFunc{tracing.Middleware("api"), tracing.Bridge(httpx.ID)},
