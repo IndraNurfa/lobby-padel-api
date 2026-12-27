@@ -28,13 +28,18 @@ SELECT from_status, to_status, source, midtrans_status, note, created_at FROM pa
 | `RECONCILIATION_FIXED` | A notification was missed; check the tunnel or the dashboard URL |
 | `PAYMENT_LATE`, `PAYMENT_AMOUNT_MISMATCH` | Money needs a decision |
 
-## Still to check in the sandbox
+## Sandbox status
 
-Built from the Midtrans documentation and a fake server, not yet verified against the real sandbox:
+Checked on 2026-12-27 with a BCA virtual account payment from page to confirmed booking through the webhook, and once through reconciliation:
 
-- the `enabled_payments` identifiers (`bca_va`, `bni_va`, `bri_va`, `permata_va`, `cimb_va`, `echannel`, `other_qris`, `gopay`, `shopeepay`);
+- the payment page offers the virtual accounts, QRIS, GoPay and ShopeePay;
+- an order id such as `LP-<32 hex>` is accepted;
+- notifications are signed with the Signature Secret Key.
+
+Still to check:
+
+- a payment with each of the other methods;
 - each method's shortest and longest expiry (a hold can be as short as 15 minutes);
-- that order ids such as `LP-<32 hex>-2` are accepted;
-- that no enabled method requires customer details (none are sent);
+- a second attempt's order id (`LP-<32 hex>-2`);
 - the status and cancel answers for an order with no transaction;
-- a real payment from page to confirmed booking and email.
+- a confirmation email to an address on the allow-list.
