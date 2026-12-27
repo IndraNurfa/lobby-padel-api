@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -114,5 +115,37 @@ func TestRefundScenariosKeepTheLedgerBalanced(t *testing.T) {
 	net := fmt.Sprintf("%.0f", sum["cash_in"].(float64)-sum["refunds_paid"].(float64))
 	if want := h.scalar(`SELECT sum(cash_delta)::text FROM ledger_entries`); net != want {
 		t.Errorf("net = %s, ledger %s", net, want)
+	}
+}
+
+// A review takes the booking before the payment, as a notification does, so
+// the two cannot deadlock.
+func TestReviewLocksTheBookingFirst(t *testing.T) {
+	h := newHarness(t)
+	o := h.late(0, "1000.00")
+	tx, err := h.db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.Exec(`SELECT 1 FROM bookings WHERE id=$1 FOR UPDATE`, o.booking); err != nil {
+		t.Fatal(err)
+	}
+	code := make(chan int, 1)
+	go func() {
+		code <- h.status("admin", "POST", "/v1/admin/payments/"+o.payment+"/review", `{"action":"REFUND_OWED","note":"n"}`)
+	}()
+	for i := 0; h.count(`pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'`) == "0"; i++ {
+		if i > 200 {
+			t.Fatal("the review never waited")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if _, err := tx.Exec(`SELECT 1 FROM payments WHERE id=$1 FOR UPDATE NOWAIT`, o.payment); err != nil {
+		t.Errorf("the waiting review already holds the payment: %v", err)
+	}
+	_ = tx.Rollback()
+	if got := <-code; got != 200 {
+		t.Errorf("review = %d", got)
 	}
 }

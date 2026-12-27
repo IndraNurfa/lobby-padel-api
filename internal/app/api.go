@@ -107,6 +107,7 @@ func NewAPI(ctx context.Context, cfg *config.Config, log *slog.Logger, version s
 	})
 
 	refund.RegisterMetrics(reg, store, o.clock)
+	payment.RegisterMetrics(reg, store)
 
 	router := httpx.NewRouter(httpx.RouterOptions{
 		Logger: log, TrustedProxies: cfg.TrustedProxies,

@@ -38,12 +38,17 @@ func (s *Service) Review(ctx context.Context, id uuid.UUID, action, note string)
 	}
 	var out AdminPayment
 	err := s.d.Store.WithTx(ctx, func(ctx context.Context) error {
-		p, found, err := s.d.Repo.one(ctx, "venue_id = ? AND id = ? FOR UPDATE", who.VenueID, id)
+		p, found, err := s.d.Repo.one(ctx, "venue_id = ? AND id = ?", who.VenueID, id)
 		if err != nil {
 			return err
 		}
 		if !found {
 			return problem.New(problem.NotFound, "The payment does not exist.")
+		}
+		// The booking before the payment, in the order a notification takes
+		// them, so that the two cannot deadlock.
+		if _, err := s.d.Bookings.Lock(ctx, p.BookingID); err != nil {
+			return err
 		}
 		updated, err := s.d.Repo.resolveReview(ctx, p.ID, status, note, who.UserID, s.d.Clock.Now())
 		if err != nil {

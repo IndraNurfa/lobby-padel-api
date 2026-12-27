@@ -363,3 +363,12 @@ func (p *Payments) resolveReview(ctx context.Context, id uuid.UUID, status, note
 	}
 	return res.RowsAffected == 1, nil
 }
+
+// countPayments counts over all venues; where is a fixed condition.
+func countPayments(ctx context.Context, store *db.Store, where string) (int64, error) {
+	var n int64
+	if err := store.Conn(ctx).Raw("SELECT count(*) FROM payments WHERE " + where).Scan(&n).Error; err != nil {
+		return 0, fmt.Errorf("payment: count: %w", err)
+	}
+	return n, nil
+}
