@@ -245,3 +245,17 @@ func (p *Payments) received(ctx context.Context, paymentID uuid.UUID) (int64, er
 	}
 	return n, nil
 }
+
+// Settled implements booking.Payments.
+func (p *Payments) Settled(ctx context.Context, bookingID uuid.UUID) (uuid.UUID, int64, bool, error) {
+	var r struct {
+		ID     uuid.UUID
+		Amount int64
+	}
+	res := p.store.Conn(ctx).Raw(`SELECT id, amount FROM payments
+		WHERE booking_id = ? AND status = 'PAID' AND NOT is_late ORDER BY paid_at LIMIT 1`, bookingID).Scan(&r)
+	if res.Error != nil {
+		return uuid.Nil, 0, false, fmt.Errorf("payment: settled: %w", res.Error)
+	}
+	return r.ID, r.Amount, res.RowsAffected == 1, nil
+}

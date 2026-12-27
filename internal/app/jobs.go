@@ -85,7 +85,7 @@ func newJobDeps(ctx context.Context, cfg *config.Config, name string) (*jobDeps,
 	// Each feature that requests an email provides its data.
 	_, _, d.bookings = newBooking(bookingDeps{store: store, clock: clk, emails: d.mail})
 	d.payments = newPayment(cfg, store, clk, d.mail, d.bookings, nil)
-	bookingEmails(d.mail, d.bookings, d.payments, accounts, cfg.WebBaseURL)
+	bookingEmails(d.mail, d.bookings, d.payments, accounts, newRefunds(store, clk, d.mail), cfg.WebBaseURL)
 	d.mail.RegisterLoader("already_registered", func(ctx context.Context, n notification.Delivery) (string, notification.Data, error) {
 		if n.UserID == nil {
 			return "", nil, notification.ErrPermanent

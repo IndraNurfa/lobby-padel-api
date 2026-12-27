@@ -1,23 +1,65 @@
 package refund
 
 import (
+	"net/http"
+
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
 	"github.com/IndraNurfa/lobby-padel-api/internal/api"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/httpx"
-	"github.com/IndraNurfa/lobby-padel-api/internal/platform/problem"
 )
 
 // Handler serves the refund endpoints.
-type Handler struct{}
+type Handler struct{ s *Service }
 
-// AdminListRefunds is not built yet.
-func (h Handler) AdminListRefunds(c *gin.Context, _ api.AdminListRefundsParams) {
-	httpx.Fail(c, problem.New(problem.NotFound, "Not built yet."))
+// NewHandler returns a Handler.
+func NewHandler(s *Service) Handler { return Handler{s} }
+
+// AdminListRefunds implements GET /v1/admin/refunds.
+func (h Handler) AdminListRefunds(c *gin.Context, q api.AdminListRefundsParams) {
+	status := ""
+	if q.Status != nil {
+		status = *q.Status
+	}
+	page, err := httpx.ParsePage(q.Page, q.PageSize)
+	var items []Refund
+	var total int
+	if err == nil {
+		items, total, err = h.s.List(c.Request.Context(), status, page)
+	}
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	out := api.RefundList{Items: []api.Refund{}, Page: page.Number, PageSize: page.Size, Total: total}
+	for _, r := range items {
+		out.Items = append(out.Items, view(r))
+	}
+	c.JSON(http.StatusOK, out)
 }
 
-// AdminResolveRefund is not built yet.
-func (h Handler) AdminResolveRefund(c *gin.Context, _ uuid.UUID) {
-	httpx.Fail(c, problem.New(problem.NotFound, "Not built yet."))
+// AdminResolveRefund implements POST /v1/admin/refunds/{id}/resolve.
+func (h Handler) AdminResolveRefund(c *gin.Context, id uuid.UUID) {
+	var in api.RefundResolve
+	if err := httpx.BindJSON(c, &in); err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	note := ""
+	if in.Note != nil {
+		note = *in.Note
+	}
+	r, err := h.s.Resolve(c.Request.Context(), id, in.Reference, note)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, view(r))
+}
+
+func view(r Refund) api.Refund {
+	return api.Refund{Id: r.ID, BookingId: r.BookingID, PaymentId: r.PaymentID, Amount: r.Amount, Status: r.Status,
+		Reason: r.Reason, Reference: r.Reference, Note: r.Note, ResolvedBy: r.ResolvedBy, ResolvedAt: r.ResolvedAt,
+		CreatedAt: r.CreatedAt}
 }

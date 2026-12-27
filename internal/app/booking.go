@@ -54,7 +54,7 @@ func newBooking(d bookingDeps) (*booking.Claims, *venue.Service, *booking.Servic
 	venues := venue.NewService(d.store, claims, d.clock)
 	return claims, venues, booking.NewService(booking.Deps{
 		Store: d.store, Claims: claims, Venue: venues, Clock: d.clock, Audit: audit.NewRepository(d.store),
-		Users: d.users, Payments: payment.New(d.store, refund.NewLedger(d.store), outbox.NewWriter(d.store, d.clock)), Refunds: booking.NoRefunds{},
+		Users: d.users, Payments: payment.New(d.store, refund.NewLedger(d.store), outbox.NewWriter(d.store, d.clock)), Refunds: refund.NewService(refund.Deps{Store: d.store, Clock: d.clock}),
 		Phones: d.phones, Limiter: d.limiter,
 	})
 }
@@ -62,7 +62,29 @@ func newBooking(d bookingDeps) (*booking.Claims, *venue.Service, *booking.Servic
 // bookingEmails provides the data of the booking emails. Facts are read when
 // the email is sent; the booking id comes from the dedupe key.
 func bookingEmails(mail *notification.Service, bookings *booking.Service, payments *payment.Service,
-	accounts *identity.Service, webURL string) {
+	accounts *identity.Service, refunds *refund.Service, webURL string) {
+	// The completed refund email is keyed by refund.
+	mail.RegisterLoader("refund_completed", func(ctx context.Context, d notification.Delivery) (string, notification.Data, error) {
+		_, raw, _ := strings.Cut(d.DedupeKey, ":")
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			return "", nil, notification.ErrPermanent
+		}
+		r, err := refunds.Notice(ctx, id)
+		if err != nil {
+			return "", nil, errors.Join(errors.New("refund email: could not load the refund"), err)
+		}
+		n, err := bookings.Notice(ctx, r.BookingID)
+		if err != nil {
+			return "", nil, errors.Join(errors.New("refund email: could not load the booking"), err)
+		}
+		email, name, err := accounts.Recipient(ctx, n.UserID)
+		if err != nil {
+			return "", nil, err
+		}
+		// The admin's reference is not shared: the API has no way to choose it.
+		return email, notification.RefundCompleted{Name: name, Amount: r.Amount}, nil
+	})
 	// The late payment email is keyed by payment, not by booking.
 	mail.RegisterLoader("payment_late", func(ctx context.Context, d notification.Delivery) (string, notification.Data, error) {
 		_, raw, _ := strings.Cut(d.DedupeKey, ":")
@@ -116,10 +138,19 @@ func bookingEmails(mail *notification.Service, bookings *booking.Service, paymen
 		if n.CancelledByOwner {
 			by = "you"
 		}
-		// M8 adds the refund outcome; until then no amount is shown.
-		return notification.BookingCancelled{Booking: b, CancelledBy: by}
+		out := notification.BookingCancelled{Booking: b, CancelledBy: by}
+		if n.Refund != nil {
+			out.RefundOwed, out.Amount = n.Refund.Status != refund.NotEligible, n.Refund.Amount
+		}
+		return out
 	})
 	load("booking_reminder", func(_ booking.Notice, b notification.Booking, _ string) notification.Data {
 		return notification.BookingReminder{Booking: b}
 	})
+}
+
+// newRefunds wires the refund module for the roles that resolve refunds or
+// write its emails.
+func newRefunds(store *db.Store, clk clock.Clock, emails refund.Emails) *refund.Service {
+	return refund.NewService(refund.Deps{Store: store, Clock: clk, Audit: audit.NewRepository(store), Emails: emails})
 }
