@@ -71,5 +71,6 @@ func (h Handler) Notification(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	c.Status(http.StatusOK)
+	// Midtrans stops retrying on any 2xx; the body is for whoever reads its log.
+	c.String(http.StatusOK, "OK")
 }

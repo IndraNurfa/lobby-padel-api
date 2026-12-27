@@ -435,3 +435,20 @@ func TestPaymentServerKeyDoesNotSign(t *testing.T) {
 		t.Fatalf("signed with the server key = %d, want 401", got)
 	}
 }
+
+// Midtrans takes a 200 as delivered; its documentation suggests answering "OK".
+func TestWebhookAnswersOK(t *testing.T) {
+	h := newHarness(t)
+	o := h.pay(0)
+	raw, err := json.Marshal(midtransNote(o, "pending", "250000.00"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, delivery := range []string{"first", "repeat"} {
+		rec := httptest.NewRecorder()
+		h.a.Router.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, webhook, strings.NewReader(string(raw))))
+		if rec.Code != http.StatusOK || rec.Body.String() != "OK" {
+			t.Errorf("%s delivery = %d %q, want 200 OK", delivery, rec.Code, rec.Body.String())
+		}
+	}
+}
