@@ -242,6 +242,162 @@ paths:
               schema: {$ref: "#/components/schemas/PaymentList"}
         default:
           $ref: "#/components/responses/Problem"
+  /v1/admin/payments:
+    get:
+      operationId: adminListPayments
+      tags: [admin]
+      summary: All payments, newest first
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: status, in: query, schema: {type: string}}
+        - {name: provider, in: query, schema: {type: string}}
+        - {name: review_status, in: query, schema: {type: string}}
+        - {name: from, in: query, schema: {type: string}}
+        - {name: to, in: query, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: page_size, in: query, schema: {type: integer}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AdminPaymentList"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/payments/{id}:
+    get:
+      operationId: adminGetPayment
+      tags: [admin]
+      summary: A payment with its history
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AdminPaymentDetail"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/payments/{id}/review:
+    post:
+      operationId: adminReviewPayment
+      tags: [admin]
+      summary: Resolve a late payment
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/PaymentReview"}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AdminPayment"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/refunds:
+    get:
+      operationId: adminListRefunds
+      tags: [admin]
+      summary: Refunds, REFUND_PENDING by default
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: status, in: query, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: page_size, in: query, schema: {type: integer}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RefundList"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/refunds/{id}/resolve:
+    post:
+      operationId: adminResolveRefund
+      tags: [admin]
+      summary: Mark a refund as paid back
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/RefundResolve"}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Refund"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/ledger:
+    get:
+      operationId: adminListLedger
+      tags: [admin]
+      summary: Ledger entries, newest first
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: from, in: query, schema: {type: string}}
+        - {name: to, in: query, schema: {type: string}}
+        - {name: entry_type, in: query, schema: {type: string}}
+        - {name: method, in: query, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: page_size, in: query, schema: {type: integer}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/LedgerList"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/ledger/summary:
+    get:
+      operationId: adminLedgerSummary
+      tags: [admin]
+      summary: Cash flow and outstanding refunds
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: from, in: query, schema: {type: string}}
+        - {name: to, in: query, schema: {type: string}}
+        - {name: group_by, in: query, schema: {type: string}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/LedgerSummary"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/ledger/export.csv:
+    get:
+      operationId: adminExportLedger
+      tags: [admin]
+      summary: Ledger as CSV
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: from, in: query, schema: {type: string}}
+        - {name: to, in: query, schema: {type: string}}
+        - {name: entry_type, in: query, schema: {type: string}}
+        - {name: method, in: query, schema: {type: string}}
+      responses:
+        "200":
+          description: OK
+          content:
+            text/csv:
+              schema: {type: string}
+        default:
+          $ref: "#/components/responses/Problem"
   /v1/admin/bookings/walk-in:
     post:
       operationId: adminCreateWalkIn
@@ -1012,6 +1168,124 @@ components:
         page: {type: integer}
         page_size: {type: integer}
         total: {type: integer}
+    AdminPayment:
+      type: object
+      required: [id, booking_id, provider, order_id, status, method, amount, is_late, review_status, review_reason, review_note, reviewed_by, reviewed_at, created_at, paid_at]
+      properties:
+        id: {type: string, format: uuid}
+        booking_id: {type: string, format: uuid}
+        provider: {type: string}
+        order_id: {type: string, nullable: true}
+        status: {type: string}
+        method: {type: string, nullable: true}
+        amount: {type: integer, format: int64}
+        is_late: {type: boolean}
+        review_status: {type: string}
+        review_reason: {type: string, nullable: true}
+        review_note: {type: string, nullable: true}
+        reviewed_by: {type: string, format: uuid, nullable: true}
+        reviewed_at: {type: string, format: date-time, nullable: true}
+        created_at: {type: string, format: date-time}
+        paid_at: {type: string, format: date-time, nullable: true}
+    AdminPaymentList:
+      type: object
+      required: [items, page, page_size, total]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/AdminPayment"}}
+        page: {type: integer}
+        page_size: {type: integer}
+        total: {type: integer}
+    PaymentHistoryEntry:
+      type: object
+      required: [from_status, to_status, source, midtrans_status, note, created_at]
+      properties:
+        from_status: {type: string, nullable: true}
+        to_status: {type: string}
+        source: {type: string}
+        midtrans_status: {type: string, nullable: true}
+        note: {type: string, nullable: true}
+        created_at: {type: string, format: date-time}
+    AdminPaymentDetail:
+      type: object
+      required: [payment, history]
+      properties:
+        payment: {$ref: "#/components/schemas/AdminPayment"}
+        history: {type: array, items: {$ref: "#/components/schemas/PaymentHistoryEntry"}}
+    PaymentReview:
+      type: object
+      required: [action, note]
+      properties:
+        action: {type: string, description: REFUND_OWED or NO_REFUND}
+        note: {type: string}
+    Refund:
+      type: object
+      required: [id, booking_id, payment_id, amount, status, reason, reference, note, resolved_by, resolved_at, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        booking_id: {type: string, format: uuid}
+        payment_id: {type: string, format: uuid}
+        amount: {type: integer, format: int64}
+        status: {type: string}
+        reason: {type: string}
+        reference: {type: string, nullable: true}
+        note: {type: string, nullable: true}
+        resolved_by: {type: string, format: uuid, nullable: true}
+        resolved_at: {type: string, format: date-time, nullable: true}
+        created_at: {type: string, format: date-time}
+    RefundList:
+      type: object
+      required: [items, page, page_size, total]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/Refund"}}
+        page: {type: integer}
+        page_size: {type: integer}
+        total: {type: integer}
+    RefundResolve:
+      type: object
+      required: [reference]
+      properties:
+        reference: {type: string}
+        note: {type: string}
+    LedgerEntry:
+      type: object
+      required: [id, entry_type, cash_delta, refund_liability_delta, method, booking_id, payment_id, refund_id, recorded_by, note, occurred_at]
+      properties:
+        id: {type: string, format: uuid}
+        entry_type: {type: string}
+        cash_delta: {type: integer, format: int64}
+        refund_liability_delta: {type: integer, format: int64}
+        method: {type: string, nullable: true}
+        booking_id: {type: string, format: uuid, nullable: true}
+        payment_id: {type: string, format: uuid, nullable: true}
+        refund_id: {type: string, format: uuid, nullable: true}
+        recorded_by: {type: string, format: uuid, nullable: true}
+        note: {type: string, nullable: true}
+        occurred_at: {type: string, format: date-time}
+    LedgerList:
+      type: object
+      required: [items, page, page_size, total]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/LedgerEntry"}}
+        page: {type: integer}
+        page_size: {type: integer}
+        total: {type: integer}
+    LedgerSummaryRow:
+      type: object
+      required: [key, cash_in, refunds_paid, net_cash]
+      properties:
+        key: {type: string, description: "a date (YYYY-MM-DD) or a method, depending on group_by"}
+        cash_in: {type: integer, format: int64}
+        refunds_paid: {type: integer, format: int64}
+        net_cash: {type: integer, format: int64}
+    LedgerSummary:
+      type: object
+      required: [cash_in, refunds_paid, net_cash, outstanding_refunds, rows]
+      properties:
+        cash_in: {type: integer, format: int64}
+        refunds_paid: {type: integer, format: int64}
+        net_cash: {type: integer, format: int64}
+        outstanding_refunds: {type: integer, format: int64}
+        rows: {type: array, items: {$ref: "#/components/schemas/LedgerSummaryRow"}}
     Slot:
       type: object
       required: [court_id, hour, starts_at, available]

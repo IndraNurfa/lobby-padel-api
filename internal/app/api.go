@@ -30,6 +30,7 @@ import (
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/ratelimit"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/redisx"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/tracing"
+	"github.com/IndraNurfa/lobby-padel-api/internal/refund"
 	"github.com/IndraNurfa/lobby-padel-api/internal/venue"
 )
 
@@ -133,6 +134,7 @@ func NewAPI(ctx context.Context, cfg *config.Config, log *slog.Logger, version s
 		accountHandler: identity.NewHandler(accounts),
 		bookingHandler: booking.NewHandler(booking.NewAvailability(venues, claims, o.clock), bookings),
 		paymentHandler: payment.NewHandler(payments),
+		ledgerHandler:  refund.NewReportHandler(store),
 	}, api.GinServerOptions{ErrorHandler: func(c *gin.Context, _ error, _ int) {
 		httpx.Fail(c, problem.New(problem.BadRequest, "A request parameter is missing or malformed."))
 	}})
@@ -173,6 +175,8 @@ type (
 	bookingHandler = booking.Handler
 	accountHandler = identity.Handler
 	paymentHandler = payment.Handler
+	refundHandler  = refund.Handler
+	ledgerHandler  = refund.ReportHandler
 )
 
 // handlers joins the module handlers into the generated server interface.
@@ -182,6 +186,8 @@ type handlers struct {
 	bookingHandler
 	accountHandler
 	paymentHandler
+	refundHandler
+	ledgerHandler
 }
 
 var _ api.ServerInterface = handlers{}
