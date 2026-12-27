@@ -48,7 +48,7 @@ type (
 	RefundCompleted struct {
 		Name      string
 		Amount    int64
-		Reference string // empty when the admin chose not to share it
+		Reference string // of the transfer; shown to the player
 	}
 	BookingReminder struct{ Booking }
 	PaymentLate     struct {

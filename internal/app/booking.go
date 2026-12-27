@@ -82,8 +82,8 @@ func bookingEmails(mail *notification.Service, bookings *booking.Service, paymen
 		if err != nil {
 			return "", nil, err
 		}
-		// The admin's reference is not shared: the API has no way to choose it.
-		return email, notification.RefundCompleted{Name: name, Amount: r.Amount}, nil
+		// The reference lets the player find the transfer in their statement.
+		return email, notification.RefundCompleted{Name: name, Amount: r.Amount, Reference: r.Reference}, nil
 	})
 	// The late payment email is keyed by payment, not by booking.
 	mail.RegisterLoader("payment_late", func(ctx context.Context, d notification.Delivery) (string, notification.Data, error) {

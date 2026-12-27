@@ -77,12 +77,13 @@ func (s *Service) Summaries(ctx context.Context, bookingIDs []uuid.UUID) (map[uu
 type Notice struct {
 	BookingID uuid.UUID
 	Amount    int64
+	Reference string // of the transfer, once paid
 }
 
 // Notice returns the facts of a refund.
 func (s *Service) Notice(ctx context.Context, id uuid.UUID) (Notice, error) {
 	var n Notice
-	res := s.d.Store.Conn(ctx).Raw(`SELECT booking_id, amount FROM refunds WHERE id = ?`, id).Scan(&n)
+	res := s.d.Store.Conn(ctx).Raw(`SELECT booking_id, amount, coalesce(reference, '') AS reference FROM refunds WHERE id = ?`, id).Scan(&n)
 	if res.Error != nil || res.RowsAffected == 0 {
 		return Notice{}, fmt.Errorf("refund: notice %s: %w", id, errors.Join(res.Error, errNotFound))
 	}

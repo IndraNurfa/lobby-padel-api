@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"net/http/httptest"
 	"strings"
 	"sync"
@@ -8,6 +9,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/hibiken/asynq"
+
+	"github.com/IndraNurfa/lobby-padel-api/internal/identity"
+	"github.com/IndraNurfa/lobby-padel-api/internal/notification"
 )
 
 // paid books and pays one hour on 27 December at 10:00.
@@ -181,4 +186,47 @@ func TestLedgerThroughTheAPI(t *testing.T) {
 	}
 	h.call(o.player, "GET", "/v1/admin/ledger", "", 403)
 	h.call(o.player, "GET", "/v1/admin/ledger/export.csv", "", 403)
+}
+
+type capturedMail struct{ sent []notification.Message }
+
+func (c *capturedMail) Send(_ context.Context, m notification.Message) error {
+	c.sent = append(c.sent, m)
+	return nil
+}
+
+// The completion email names the amount and the transfer reference, so the
+// player can find the money in their statement.
+func TestRefundCompletedEmailHasTheReference(t *testing.T) {
+	h := newHarness(t)
+	o := h.paid(0)
+	h.call(o.player, "POST", "/v1/bookings/"+o.booking+"/cancel", "", 200)
+	id := items(h.call("admin", "GET", "/v1/admin/refunds", "", 200))[0]["id"].(string)
+	h.call("admin", "POST", "/v1/admin/refunds/"+id+"/resolve", `{"reference":"TRF-889","note":"internal only"}`, 200)
+
+	d, err := newJobDeps(t.Context(), load(t, h.env), "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.close()
+	box := &capturedMail{}
+	mail := notification.NewService(notification.Config{Store: d.store, Events: d.events, Clock: h.clk, Mailer: box})
+	bookingEmails(mail, d.bookings, d.payments, identity.New(identity.Config{Store: d.store}),
+		newRefunds(d.store, h.clk, mail), "http://web.test")
+	mux := asynq.NewServeMux()
+	mail.Register(mux)
+	payload := h.scalar(`SELECT payload::text FROM outbox_events WHERE event_type=$1 AND payload->>'delivery_id' =
+		(SELECT id::text FROM email_deliveries WHERE template='refund_completed')`, notification.EventEmailRequested)
+	task, _ := notification.EmailTask([]byte(payload))
+	if err := mux.ProcessTask(t.Context(), task); err != nil {
+		t.Fatal(err)
+	}
+	if len(box.sent) != 1 {
+		t.Fatalf("sent = %d", len(box.sent))
+	}
+	for _, body := range []string{box.sent[0].Text, box.sent[0].HTML} {
+		if !strings.Contains(body, "Reference: TRF-889") || !strings.Contains(body, "250,000") || strings.Contains(body, "internal only") {
+			t.Errorf("body = %s", body)
+		}
+	}
 }

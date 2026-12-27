@@ -16,7 +16,7 @@ The system never moves money. It records what is owed; an admin pays it outside 
 
 1. `GET /v1/admin/refunds` lists what is waiting.
 2. Refund the money in the Midtrans dashboard (or hand it back).
-3. `POST /v1/admin/refunds/{id}/resolve` with `reference` (required) and `note`. The player gets an email. This works once; a second call answers 409.
+3. `POST /v1/admin/refunds/{id}/resolve` with `reference` (required) and `note`. The player gets an email with the amount and the `reference` (never the `note`), so put the transfer reference there and nothing private. This works once; a second call answers 409.
 
 ## Late payments
 
