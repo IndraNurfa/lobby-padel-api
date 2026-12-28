@@ -224,6 +224,7 @@ type query struct {
 	kind            Kind
 	phase           Phase
 	customer        string
+	paymentStatus   string     // of the latest payment
 	from, to        *time.Time // starts_at in [from, to)
 }
 
@@ -253,6 +254,12 @@ func (r *Claims) list(ctx context.Context, f query, limit, offset int) ([]Bookin
 	}
 	if f.customer != "" {
 		and("position(lower(?) in lower(customer_name)) > 0", f.customer)
+	}
+	if f.paymentStatus != "" {
+		// "Latest" as in the payment summary of a booking view. The table is
+		// read here because booking never imports payment.
+		and(`(SELECT p.status FROM payments p WHERE p.booking_id = bookings.id
+			ORDER BY p.created_at DESC, p.id DESC LIMIT 1) = ?`, f.paymentStatus)
 	}
 	if f.from != nil {
 		and("starts_at >= ?", *f.from)

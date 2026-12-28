@@ -158,5 +158,6 @@ func (h Handler) ListBookings(c *gin.Context, q api.ListBookingsParams) {
 // AdminListBookings implements GET /v1/admin/bookings.
 func (h Handler) AdminListBookings(c *gin.Context, q api.AdminListBookingsParams) {
 	h.list(c, Filter{Status: deref(q.Status), Phase: deref(q.Phase), From: deref(q.From), To: deref(q.To),
-		Kind: deref(q.Kind), Customer: deref(q.Q), CourtID: q.CourtId, UserID: q.UserId}, q.Page, q.PageSize)
+		Kind: deref(q.Kind), Customer: deref(q.Q), CourtID: q.CourtId, UserID: q.UserId,
+		PaymentStatus: deref(q.PaymentStatus)}, q.Page, q.PageSize)
 }

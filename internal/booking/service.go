@@ -646,15 +646,17 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (View, error) {
 }
 
 // Filter narrows a list. From and To are venue dates, both included. Kind,
-// CourtID, UserID and Customer are for admins.
+// CourtID, UserID, Customer and PaymentStatus are for admins.
 type Filter struct {
 	Status, Phase, Kind, From, To, Customer string
-	CourtID, UserID                         *uuid.UUID
+	// PaymentStatus is the status of the latest payment.
+	PaymentStatus   string
+	CourtID, UserID *uuid.UUID
 }
 
 func (f Filter) query() (query, []problem.FieldError) {
 	q := query{status: Status(f.Status), phase: Phase(f.Phase), kind: Kind(f.Kind),
-		customer: f.Customer, courtID: f.CourtID, userID: f.UserID}
+		customer: f.Customer, courtID: f.CourtID, userID: f.UserID, paymentStatus: f.PaymentStatus}
 	var bad []problem.FieldError
 	oneOf := func(field, v string, allowed ...string) {
 		if v != "" && !slices.Contains(allowed, v) {
@@ -664,6 +666,7 @@ func (f Filter) query() (query, []problem.FieldError) {
 	oneOf("status", f.Status, string(PendingPayment), string(Confirmed), string(Cancelled), string(Expired))
 	oneOf("phase", f.Phase, string(Upcoming), string(InProgress), string(Completed))
 	oneOf("kind", f.Kind, string(Online), string(KindWalkIn))
+	oneOf("payment_status", f.PaymentStatus, "PENDING", "PAID", "FAILED", "EXPIRED", "CANCELLED")
 	date := func(field, v string, days int) *time.Time {
 		if v == "" {
 			return nil
