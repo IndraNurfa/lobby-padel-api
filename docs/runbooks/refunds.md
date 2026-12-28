@@ -15,7 +15,7 @@ The system never moves money. It records what is owed; an admin pays it outside 
 ## Paying a refund
 
 1. `GET /v1/admin/refunds` lists what is waiting.
-2. Refund the money in the Midtrans dashboard (or hand it back).
+2. Pay the money back outside the system, any way that suits: bank transfer, cash, or the Midtrans dashboard for the methods it can refund (bank virtual accounts cannot be refunded there). The list shows the customer's name, email and masked phone; the full phone number is on the user's detail.
 3. `POST /v1/admin/refunds/{id}/resolve` with `reference` (required) and `note`. The player gets an email with the amount and the `reference` (never the `note`), so put the transfer reference there and nothing private. This works once; a second call answers 409.
 
 ## Late payments
