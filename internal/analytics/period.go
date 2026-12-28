@@ -20,7 +20,7 @@ type params struct{ From, To, Granularity *string }
 type period struct{ From, To, Granularity string }
 
 func invalid(field, message string) error {
-	return problem.Validation(problem.FieldError{Field: field, Code: "invalid", Message: message})
+	return problem.Validation(problem.FieldError{Field: field, Code: "INVALID", Message: message})
 }
 
 // parsePeriod applies the defaults (the last 30 days ending today at the

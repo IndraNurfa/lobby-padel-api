@@ -141,7 +141,7 @@ func NewAPI(ctx context.Context, cfg *config.Config, log *slog.Logger, version s
 		paymentHandler:   payment.NewHandler(payments),
 		refundHandler:    refund.NewHandler(newRefunds(store, o.clock, ident.mail)),
 		ledgerHandler:    refund.NewReportHandler(store),
-		analyticsHandler: analytics.NewHandler(store),
+		analyticsHandler: analytics.NewHandler(store, o.clock),
 		auditHandler:     audit.NewReadHandler(store),
 	}, api.GinServerOptions{ErrorHandler: func(c *gin.Context, _ error, _ int) {
 		httpx.Fail(c, problem.New(problem.BadRequest, "A request parameter is missing or malformed."))
