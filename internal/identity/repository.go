@@ -223,3 +223,62 @@ func (r repository) useRefresh(ctx context.Context, session, replacement uuid.UU
 func (r repository) lockUser(ctx context.Context, id uuid.UUID) error {
 	return r.store.Conn(ctx).Exec(`SELECT 1 FROM users WHERE id = ? FOR NO KEY UPDATE`, id).Error
 }
+
+// Account is a user as the admin screens see it.
+type Account struct {
+	User
+	SuspendedReason *string
+	SuspendedAt     *time.Time
+	EmailVerifiedAt *time.Time
+	LastLoginAt     *time.Time
+	CreatedAt       time.Time
+}
+
+type accountQuery struct {
+	venueID         uuid.UUID
+	status, role, q string
+}
+
+const accountColumns = userColumns + `, suspended_reason, suspended_at, email_verified_at, last_login_at, created_at`
+
+// inVenue keeps the admins of other venues out; players belong to no venue.
+const inVenue = `(venue_id IS NULL OR venue_id = ?)`
+
+func (r repository) accounts(ctx context.Context, f accountQuery, limit, offset int) ([]Account, int, error) {
+	where, args := inVenue, []any{f.venueID}
+	if f.status != "" {
+		where, args = where+" AND status = ?", append(args, f.status)
+	}
+	if f.role != "" {
+		where, args = where+" AND role = ?", append(args, f.role)
+	}
+	if f.q != "" {
+		// position, not LIKE, so that % and _ in the input mean themselves.
+		where += " AND (position(lower(?) in lower(full_name)) > 0 OR position(lower(?) in lower(email::text)) > 0)"
+		args = append(args, f.q, f.q)
+	}
+	var total int
+	if err := r.store.Conn(ctx).Raw("SELECT count(*) FROM users WHERE "+where, args...).Scan(&total).Error; err != nil {
+		return nil, 0, fmt.Errorf("identity: count accounts: %w", err)
+	}
+	var rows []Account
+	err := r.store.Conn(ctx).Raw("SELECT "+accountColumns+" FROM users WHERE "+where+
+		" ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?", append(args, limit, offset)...).Scan(&rows).Error
+	if err != nil {
+		return nil, 0, fmt.Errorf("identity: list accounts: %w", err)
+	}
+	return rows, total, nil
+}
+
+func (r repository) account(ctx context.Context, venueID, id uuid.UUID) (Account, bool, error) {
+	var rows []Account
+	err := r.store.Conn(ctx).Raw("SELECT "+accountColumns+" FROM users WHERE "+inVenue+" AND id = ?", venueID, id).
+		Scan(&rows).Error
+	if err != nil {
+		return Account{}, false, fmt.Errorf("identity: find account: %w", err)
+	}
+	if len(rows) == 0 {
+		return Account{}, false, nil
+	}
+	return rows[0], true, nil
+}
