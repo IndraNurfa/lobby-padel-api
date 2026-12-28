@@ -8,6 +8,7 @@ import (
 
 	"github.com/IndraNurfa/lobby-padel-api/internal/api"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/httpx"
+	"github.com/IndraNurfa/lobby-padel-api/internal/platform/problem"
 )
 
 // Handler serves the refund endpoints.
@@ -62,4 +63,9 @@ func view(r Refund) api.Refund {
 	return api.Refund{Id: r.ID, BookingId: r.BookingID, PaymentId: r.PaymentID, Amount: r.Amount, Status: r.Status,
 		Reason: r.Reason, Reference: r.Reference, Note: r.Note, ResolvedBy: r.ResolvedBy, ResolvedAt: r.ResolvedAt,
 		CreatedAt: r.CreatedAt}
+}
+
+// AdminReverseRefund is not built yet.
+func (h Handler) AdminReverseRefund(c *gin.Context, _ uuid.UUID) {
+	httpx.Fail(c, problem.New(problem.NotFound, "Not built yet."))
 }
