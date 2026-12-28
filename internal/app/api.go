@@ -129,7 +129,8 @@ func NewAPI(ctx context.Context, cfg *config.Config, log *slog.Logger, version s
 	if o.authn == nil {
 		o.authn = identity.Authenticator{S: accounts}
 	}
-	router.Use(auth.Guard(audience, o.authn))
+	// After the guard, so a signed-in caller is counted by account.
+	router.Use(auth.Guard(audience, o.authn), generalLimit(ident.limiter, audit.NewSystemEvents(store, o.clock)))
 	api.RegisterHandlersWithOptions(router, handlers{
 		Ops: api.Ops{Ready: httpx.Readyz(
 			httpx.Check{Name: "postgres", Fn: store.Ping},
@@ -147,7 +148,7 @@ func NewAPI(ctx context.Context, cfg *config.Config, log *slog.Logger, version s
 		httpx.Fail(c, problem.New(problem.BadRequest, "A request parameter is missing or malformed."))
 	}})
 	// Midtrans is not a client of the contract: it signs what it posts.
-	router.POST("/v1/payments/midtrans/notification",
+	router.POST(webhookRoute,
 		ident.limiter.Middleware(ruleNotification, ratelimit.ClientIP), payment.NewHandler(payments).Notification)
 
 	if cfg.SwaggerEnabled {

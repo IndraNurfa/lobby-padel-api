@@ -101,7 +101,7 @@ func (h Handler) Register(c *gin.Context) {
 // VerifyEmail implements POST /v1/auth/verify-email.
 func (h Handler) VerifyEmail(c *gin.Context) {
 	if in, ok := bind[api.TokenRequest](c); ok {
-		done(c, http.StatusNoContent, nil, h.s.VerifyEmail(c.Request.Context(), in.Token))
+		done(c, http.StatusNoContent, nil, h.s.VerifyEmail(c.Request.Context(), in.Token, c.ClientIP()))
 	}
 }
 
@@ -158,7 +158,7 @@ func (h Handler) ForgotPassword(c *gin.Context) {
 // ResetPassword implements POST /v1/auth/password/reset.
 func (h Handler) ResetPassword(c *gin.Context) {
 	if in, ok := bind[api.ResetPasswordRequest](c); ok {
-		done(c, http.StatusNoContent, nil, h.s.ResetPassword(c.Request.Context(), in.Token, in.NewPassword))
+		done(c, http.StatusNoContent, nil, h.s.ResetPassword(c.Request.Context(), in.Token, in.NewPassword, c.ClientIP()))
 	}
 }
 
