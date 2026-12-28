@@ -48,6 +48,8 @@ After editing `api/openapi.yaml`, run `make generate` and commit the result; CI 
 
 `api/openapi.yaml` is the contract. Public: `GET /v1/venue`, `/v1/courts`, `/v1/availability`. Accounts: `/v1/auth/...` and `/v1/me`. Players: `/v1/bookings` (creating one needs an `Idempotency-Key` header), `/v1/bookings/{id}/payment` and `/v1/payments`. Midtrans posts to `/v1/payments/midtrans/notification`. Admin (`/v1/admin/...`): venue settings and hours, court types, courts, maintenance blocks and bookings (including walk-ins), payments and late-payment review, refunds (including undoing one wrongly marked paid), the ledger with summary and CSV export, user accounts, analytics, the audit log and system events.
 
+To browse and try the API, set `SWAGGER_ENABLED=true`, start the api role and open `/docs` on its port (Swagger UI). It is off by default and always off in production.
+
 ## Accounts
 
 Sign-up, email verification, login with rotating tokens, password reset and session management are under `/v1/auth` and `/v1/me` (see `api/openapi.yaml`).

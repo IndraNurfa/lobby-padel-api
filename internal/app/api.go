@@ -150,6 +150,14 @@ func NewAPI(ctx context.Context, cfg *config.Config, log *slog.Logger, version s
 	router.POST("/v1/payments/midtrans/notification",
 		ident.limiter.Middleware(ruleNotification, ratelimit.ClientIP), payment.NewHandler(payments).Notification)
 
+	if cfg.SwaggerEnabled {
+		if err := mountDocs(router); err != nil {
+			_ = rdb.Close()
+			_ = store.Close()
+			return nil, fmt.Errorf("start: %w", err)
+		}
+	}
+
 	a := &API{log: log, cfg: cfg, store: store, redis: rdb, Router: router, Identity: accounts, Bookings: bookings, Payments: payments}
 	a.closeOne = func() {
 		// Flush spans before the pools close; bounded so shutdown cannot hang.

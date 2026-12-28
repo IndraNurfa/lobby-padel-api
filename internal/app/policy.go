@@ -11,6 +11,10 @@ var routes = map[string]auth.Access{
 	"GET /healthz": auth.Public,
 	"GET /readyz":  auth.Public,
 
+	// Mounted only when SWAGGER_ENABLED is true, never in production.
+	"GET /docs":       auth.Public,
+	"GET /docs/*file": auth.Public,
+
 	"GET /v1/venue":        auth.Public,
 	"GET /v1/courts":       auth.Public,
 	"GET /v1/availability": auth.Public,
