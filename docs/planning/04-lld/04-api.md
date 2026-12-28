@@ -67,7 +67,7 @@ Roles: **P** public, **U** any logged-in user (limited access allowed for `PENDI
 | `GET /v1/bookings` | PL | Own bookings. Filters: `status`, `phase` (`UPCOMING`, `COMPLETED`), `from`, `to` |
 | `GET /v1/bookings/{id}` | PL | Own booking only (`404` for others, not `403`, to avoid probing) |
 | `POST /v1/bookings/{id}/payment` | PL | Start or resume payment. Returns `snap_token`, `redirect_url`, `expires_at` |
-| `POST /v1/bookings/{id}/cancel` | PL | Cancel own booking. Returns the booking and its refund outcome |
+| `POST /v1/bookings/{id}/cancel` | PL | Cancel an own unpaid hold; a paid booking answers 409 (D-056) |
 | `GET /v1/payments` | PL | Own payment history |
 
 Booking resource:
@@ -99,7 +99,7 @@ Booking resource:
 | Court types | `GET /court-types`, `POST /court-types`, `PATCH /court-types/{id}` (name, price, active) |
 | Courts | `GET /courts`, `POST /courts`, `PATCH /courts/{id}` (name, type, active) |
 | Blocks | `GET /courts/{id}/blocks`, `POST /courts/{id}/blocks`, `DELETE /blocks/{id}` |
-| Bookings | `GET /bookings` (filters: `status`, `kind`, `court_id`, `user_id`, `from`, `to`, `payment_status`, `q` for customer name), `GET /bookings/{id}`, `POST /bookings/walk-in`, `POST /bookings/{id}/cancel` (`reason` required) |
+| Bookings | `GET /bookings` (filters: `status`, `kind`, `court_id`, `user_id`, `from`, `to`, `payment_status`, `q` for the customer's name, or an online player's name or email), `GET /bookings/{id}`, `POST /bookings/walk-in`, `POST /bookings/{id}/cancel` (`reason` required) |
 | Payments | `GET /payments` (filters: `status`, `provider`, `review_status`, `from`, `to`), `GET /payments/{id}` (with history), `POST /payments/{id}/review` (`action`: `REFUND_OWED` or `NO_REFUND`, `note` required) |
 | Refunds | `GET /refunds` (default: `REFUND_PENDING`), `POST /refunds/{id}/resolve` (`reference` required, `note`), `POST /refunds/{id}/reverse` (`reason` required; D-054) |
 | Ledger | `GET /ledger` (filters: `from`, `to`, `entry_type`, `method`), `GET /ledger/summary` (cash in, refunds paid, net cash, outstanding refunds, by day or method), `GET /ledger/export.csv` |
@@ -173,6 +173,8 @@ Fixed-window counters in Redis, keyed `lp:{env}:rl:{scope}:{subject}:{window}` [
 | Register | 5 per hour | IP | Refuse |
 | Forgot password | 3 per hour per email, 10 per hour per IP | email, IP | Refuse |
 | Resend verification | 3 per hour | user | Refuse |
+| Verify email | 20 per 15 minutes | IP | Refuse |
+| Reset password | 10 per 15 minutes | IP | Refuse |
 | Create booking | 10 per minute | user | Allow (the hold limit and the database still protect) |
 | Payment initiation | 10 per minute | user | Allow |
 | General API | 300 per minute | user, or IP when anonymous | Allow |
