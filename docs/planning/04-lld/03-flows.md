@@ -11,7 +11,7 @@ stateDiagram-v2
   PENDING_PAYMENT --> CONFIRMED: payment PAID in time
   PENDING_PAYMENT --> EXPIRED: hold passed (sweeper or booking transaction)
   PENDING_PAYMENT --> CANCELLED: player cancels hold, or admin cancels
-  CONFIRMED --> CANCELLED: player (before start) or admin cancels, online only
+  CONFIRMED --> CANCELLED: admin cancels before start, online only
   CANCELLED --> [*]
   EXPIRED --> [*]
 ```
@@ -25,8 +25,7 @@ stateDiagram-v2
 | `PENDING_PAYMENT` | `CONFIRMED` | Webhook or reconciliation | payment `PAID` and `now() <= hold_expires_at` | `hold_expires_at` cleared (a table check requires it only while pending), claim `expires_at = NULL`, ledger, history, outbox `booking.confirmed` (email) |
 | `PENDING_PAYMENT` | `EXPIRED` | System | `hold_expires_at <= now()` | claim deleted, history, outbox `booking.expired` (email) |
 | `PENDING_PAYMENT` | `CANCELLED` | Player or Admin | own booking, or any online booking | claim deleted, history, outbox `booking.cancelled` (cancels the Midtrans transaction) |
-| `CONFIRMED` | `CANCELLED` | Player | own online booking, `starts_at > now()` | claim deleted, refund record and ledger (section 3.4), history, outbox email |
-| `CONFIRMED` | `CANCELLED` | Admin | online booking, `starts_at > now()` | same, always a full refund owed |
+| `CONFIRMED` | `CANCELLED` | Admin | online booking, `starts_at > now()` | claim deleted, refund record and ledger (section 3.4), full refund owed, history, outbox email |
 
 Not allowed: cancelling a walk-in (`409 BOOKING_NOT_CANCELLABLE`), cancelling a started booking (`409 BOOKING_STARTED`), any transition out of `CANCELLED` or `EXPIRED`. Every transition goes through one function in `booking` that checks the table above, so the rules exist in one place and are table-tested.
 
@@ -64,7 +63,6 @@ Walk-in payments are created directly as `PAID` with provider `OFFLINE`. Midtran
 ```mermaid
 stateDiagram-v2
   [*] --> REFUND_PENDING: refund owed
-  [*] --> NOT_ELIGIBLE: player cancelled less than 24h before start
   REFUND_PENDING --> REFUNDED: admin marks refunded (reference and note required)
 ```
 
@@ -216,16 +214,13 @@ flowchart TD
   C -->|CONFIRMED| E{Started?}
   E -->|yes| Y[409 BOOKING_STARTED]
   E -->|no| F{Who cancels}
+  F -->|Player| P[409 BOOKING_NOT_CANCELLABLE: contact the venue]
   F -->|Admin| G[Refund REFUND_PENDING full amount, ledger REFUND_OWED]
-  F -->|Player| H{starts_at - now > 24h?}
-  H -->|yes| G
-  H -->|no| I[Refund record NOT_ELIGIBLE, no ledger entry]
-  G --> J[Delete claim, CANCELLED, history, audit if admin, outbox email with refund status]
-  I --> J
+  G --> J[Delete claim, CANCELLED, history, audit, outbox email with refund status]
   C -->|CANCELLED or EXPIRED| Z[409 BOOKING_NOT_CANCELLABLE]
 ```
 
-The 24-hour cutoff is `venues.refund_cutoff_hours`. "More than 24 hours" means strictly greater. All of it is one transaction. Cancelling the pending Midtrans transaction is a best-effort job (`payment:cancel_midtrans`); if it fails and the player still pays, the late-payment path catches it.
+Since D-056 a player cannot cancel a paid booking, so `venues.refund_cutoff_hours` and `NOT_ELIGIBLE` are no longer used for new refunds. All of it is one transaction. Cancelling the pending Midtrans transaction is a best-effort job (`payment:cancel_midtrans`); if it fails and the player still pays, the late-payment path catches it.
 
 ### 3.5 Hold expiry
 

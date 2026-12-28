@@ -25,7 +25,7 @@ Two fixed roles defined in code: **Player** and **Admin**. Visitors (not logged 
 | View courts, prices, availability | Yes | Yes | Yes |
 | Register, verify email, log in, reset password | Yes | Yes | n/a |
 | Create a booking (hold, then pay) | No | Yes (verified account) | No (uses walk-in) |
-| View and cancel own bookings | No | Yes | n/a |
+| View own bookings; cancel own unpaid hold [D-056] | No | Yes | n/a |
 | Edit own profile | No | Yes | Own profile only |
 | Create walk-in bookings | No | No | Yes |
 | View all bookings with filters, payment status | No | No | Yes |
@@ -79,7 +79,7 @@ Rules:
 - FR-B3a Online booking is refused for slots starting less than **75 minutes** from now, so the hold (which ends 60 minutes before the start) lasts at least 15 minutes [Confirmed D-045, changed from 1 hour].
 - FR-B4 A verified payment confirms the booking automatically. An unpaid hold expires and releases the slot.
 - FR-B5 The database must make double booking impossible, independent of application code (fixes assessment C1). Mechanism **[Phase 3]**.
-- FR-B6 No rescheduling. Players cancel and rebook [Confirmed D-015].
+- FR-B6 No rescheduling. A player asks the venue to cancel a paid booking, then books again [Confirmed D-015, D-056].
 - FR-B7 Admin creates walk-in bookings for a customer name and optional phone. They are confirmed immediately, marked admin-created and offline-paid, with the admin recording the payment method [Confirmed D-025].
 - FR-B8 Limit on concurrent unpaid holds per player (proposed: 2) to prevent slot hoarding [Assumption].
 - FR-B9 Every status change is recorded in a booking history with the actor (fixes assessment M5).
@@ -97,11 +97,11 @@ Rules:
 - FR-P9 **[audit]** A payment has a provider: `MIDTRANS` (online) or `OFFLINE` (walk-in, with the recorded method). Both appear in payment history and in the ledger.
 
 ### 3.5 Cancellation and refunds [Confirmed D-011, D-022, D-024]
-- FR-R1 A player can cancel a confirmed booking. If it is more than 24 hours before the start, the refund is owed in full. Otherwise the cancellation is allowed and the refund status is `NOT_ELIGIBLE`.
+- FR-R1 A player can cancel only a booking that is not paid yet. For a paid booking the player contacts the venue (for example by WhatsApp) and an admin cancels it (FR-R2) [D-056].
 - FR-R2 An admin can cancel any online booking, and a full refund is owed. Walk-in bookings cannot be cancelled (FR-R7).
 - FR-R3 Cancelling an unpaid hold releases the slot and creates no refund record.
 - FR-R4 A refund record is created when a paid booking is cancelled with a refund owed: amount from the price snapshot, reason, status `REFUND_PENDING` → `REFUNDED`, or `NOT_ELIGIBLE`.
-- FR-R5 Refunds are performed manually by an admin in the Midtrans dashboard. The admin marks the record `REFUNDED` with a reference and note. The system makes no refund API call.
+- FR-R5 Refunds are paid by an admin outside the system, by any means (bank transfer, cash, or the Midtrans dashboard where the method allows it) [D-055]. The admin marks the record `REFUNDED` with a reference and note, for bookkeeping. The system disburses nothing and collects no bank details.
 - FR-R6 The admin dashboard lists pending refunds.
 - FR-R7 Offline-paid walk-in bookings cannot be cancelled by anyone [Confirmed D-032]. Consequence to design for: an admin mistake on a walk-in cannot be undone, so the walk-in form needs a confirmation step. The slot stays occupied. Whether to offer a corrective path is an open question.
 - FR-R8 **Financial ledger [added by user, for audit and cash-flow checks].** Every money movement is recorded as an append-only ledger entry: online payment received, offline (walk-in) payment recorded, refund owed, refund paid. Each entry has a signed amount in IDR, type, payment method, links to the booking, payment and refund, who recorded it, and when. Entries are never edited or deleted. A correction is a new reversing entry. Admins can view cash flow by date range, payment method and type, see the balance of refunds owed versus paid, and export to CSV. The totals can be compared with the Midtrans dashboard. Midtrans fees and payout timing are not modelled: the ledger records gross transaction amounts, so it will not equal a bank payout exactly.
@@ -153,7 +153,7 @@ Account deletion, MongoDB or any second database in the first release (a possibl
 4. The price is `hours × court type hourly price at booking time`, frozen on the booking.
 5. A hold lasts at most the configured window (default 24 hours) and never past 1 hour before the slot starts. Unpaid holds expire. Confirmed payment, not the frontend, confirms a booking.
 6. Booking requires an `ACTIVE` player account, meaning verified and not suspended (walk-ins excepted).
-7. Cancellation: player more than 24 hours before start gets a full refund; otherwise no refund. Admin cancellation always owes a full refund.
+7. Cancellation: a player cancels only an unpaid hold. A paid booking is cancelled by an admin, and a full refund is owed [D-056].
 8. Refunds are recorded in the system and executed manually outside it.
 9. Changing prices or opening hours never changes existing bookings.
 

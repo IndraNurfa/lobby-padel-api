@@ -50,7 +50,13 @@ Each entry records the decision, context, alternatives, recommendation, final de
 | D-045 | LLD approved, 75-minute lead time, English UI | Decided |
 | D-046 | Alone for planning, orchestration for development | Decided |
 | D-047 | Roadmap approved | Decided |
-| D-048 | PR per feature, small commits, nothing direct to main | Decided |
+| D-048 | PR per feature, small commits, nothing direct to main | Superseded in part by D-049 |
+| D-049 | One PR per milestone (not per feature), small commits kept | Decided |
+| D-050 | M3 availability, court visibility and minimum hold rules | Decided |
+| D-053 | A walk-in may start in the hour already running | Decided |
+| D-054 | An admin can reverse a refund wrongly marked paid | Decided |
+| D-055 | Refunds are paid outside the system, which only records them | Decided |
+| D-056 | A player cannot cancel a paid booking | Decided |
 | D-043 | HLA approved with all 13 recommended decisions | Decided |
 
 ## D-001: Rewrite the backend in Go; the NestJS code is a behavior reference only
@@ -313,8 +319,54 @@ Each entry records the decision, context, alternatives, recommendation, final de
 - **Final decision (user, 2026-12-20):** During development nothing is committed directly to `main`. Each feature gets a pull request. Commits are small and frequent, not large changes of thousands of lines.
 - **Consequences:** The roadmap's working agreements now say so (branching and commits row). Milestones split into several feature PRs. I do not merge PRs myself. Branch protection on `main` is proposed at M0 and needs your yes.
 
+## D-049: One pull request per milestone, small commits kept
+
+- **Context:** CI minutes cost money and every push to an open PR runs the full pipeline (lint, test with Postgres and Redis, build, secret scan). Per-feature PRs multiplied the runs.
+- **Final decision (user, 2026-12-20):** A pull request is opened only when a **milestone** (M2, M3, ...) is finished, not for every feature. Inside the milestone, work is still committed little by little, one logical change per commit, as before.
+- **Consequences:**
+  - One branch per milestone (for example `m2-database`), many small conventional commits, one PR at the end. Still nothing direct to `main`, no force-push to shared branches, and I never merge PRs myself.
+  - Before opening the PR I run `make check` (and the integration tests against a throwaway Postgres) locally, so CI is expected to pass on the first run.
+  - Push the branch only when needed (backup or handoff). The CI workflow runs on `pull_request` and on push to `main`, not on plain branch pushes, so pushing commits costs nothing until the PR exists.
+  - Review size: a milestone PR is large, so the commit history is the review aid. Generated code, lockfiles and migrations stay in their own commits.
+  - D-048 still holds for everything except "a PR per feature". The 7 M1 PRs already open stay as they are.
+
+## D-050: M3 availability, court visibility and minimum hold
+
+- **Context:** M3 needed three rules the design did not spell out.
+- **Final decision (user, 2026-12-24):** (1) Availability shows past hours, and hours starting sooner than the minimum online lead time, as unavailable. (2) A court is bookable only when both the court and its court type are active. (3) Venue settings must keep `min_online_lead_minutes >= hold_end_before_start_minutes + 15`, so a hold lasts at least 15 minutes.
+
+## D-051: Passwords are rejected by pattern, not by a list
+
+- **Context:** LLD 04 section 3 asked for an embedded list of about 10,000 common passwords.
+- **Final decision (user, 2026-12-24):** no list. Reject by pattern: one short unit repeated, a straight or keyboard run, a well-known word with only digits or symbols around it (simple look-alikes such as `@` for `a` included), or the user's own email or its name part. Length stays 8 to 128. The error code stays `PASSWORD_TOO_COMMON`.
+- **Consequences:** fewer weak passwords are caught than with a list (a common password with no pattern, such as `trustno1`, is accepted). Login rate limits still slow guessing. A list can be added later without changing the API.
+
+## D-052: A password change ends every session
+
+- **Context:** LLD 05 section 3.3 kept the current session, with rotated tokens, after a password change.
+- **Final decision (user, 2026-12-24):** a password change revokes all sessions, the current one included. `POST /v1/me/password` answers `204` and the user logs in again. Logout still ends only the current session.
+- **Consequences:** the web app must sign the user out and show the login page after a password change.
+
 ## D-053: A walk-in may start in the hour already running
 
 - **Context:** LLD 03 section 3.8 refused any past start for walk-ins, so a customer arriving at 10:05 could not take the 10:00 slot.
 - **Final decision (user, 2026-12-24):** the desk may book a walk-in starting in the current hour, until that hour ends. Earlier hours stay refused. Online bookings are unchanged.
 - **Consequences:** the full hour is charged, with no proration. The booking is in progress as soon as it is made.
+
+## D-054: An admin can reverse a refund wrongly marked paid
+
+- **Context:** the roadmap mentioned ledger `REVERSAL` entries, but no endpoint wrote one.
+- **Final decision (user, 2026-12-28):** add an admin reversal of a refund marked paid by mistake, built with M9.
+- **Consequences:** the refund waits again, the ledger gets a `REVERSAL` entry, the audit log keeps the old reference.
+
+## D-055: Refunds are paid outside the system, which only records them
+
+- **Context:** FR-R5 said refunds are done in the Midtrans dashboard, which cannot refund bank virtual accounts.
+- **Final decision (user, 2026-12-28):** disbursing money is out of scope. The system only notes that a refund was paid, to keep the bookkeeping easy.
+- **Consequences:** all payment methods stay. No payer bank details are collected. The admin contacts the customer and pays by any means.
+
+## D-056: A player cannot cancel a paid booking
+
+- **Context:** D-011 let a player cancel a paid booking in the system, with a full refund more than 24 hours before the start.
+- **Final decision (user, 2026-12-28):** replaces the player part of D-011. A player cancels only before paying. After that the player contacts the venue (for example by WhatsApp), an admin cancels, the system notes the refund, and it is paid by hand.
+- **Consequences:** an admin cancel still owes a full refund. The 24-hour cutoff and `NOT_ELIGIBLE` no longer apply to new cancellations.
