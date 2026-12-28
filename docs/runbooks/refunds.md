@@ -24,7 +24,11 @@ The system never moves money. It records what is owed; an admin pays it outside 
 
 ## Ledger
 
-`/v1/admin/ledger`, `/summary` and `/export.csv`. Entries are never changed or deleted. There is no endpoint to write a `REVERSAL` correction yet.
+`/v1/admin/ledger`, `/summary` and `/export.csv`. Entries are never changed or deleted.
+
+## Marked paid by mistake
+
+`POST /v1/admin/refunds/{id}/reverse` with a `reason`, for example when the transfer bounced. The refund waits again, the ledger gets a `REVERSAL` entry and the audit log keeps the old reference. **The player is not emailed about the reversal**: tell them yourself. Resolving it again sends the completion email with the new reference.
 
 ## `LEDGER_INVARIANT_BROKEN`
 

@@ -229,4 +229,64 @@ func TestRefundCompletedEmailHasTheReference(t *testing.T) {
 			t.Errorf("body = %s", body)
 		}
 	}
+
+	// A second payment that is undone before its email went out: no email may
+	// claim the money was sent.
+	h.call("admin", "POST", "/v1/admin/refunds/"+id+"/reverse", `{"reason":"bounced"}`, 200)
+	h.call("admin", "POST", "/v1/admin/refunds/"+id+"/resolve", `{"reference":"TRF-890"}`, 200)
+	h.call("admin", "POST", "/v1/admin/refunds/"+id+"/reverse", `{"reason":"bounced again"}`, 200)
+	again := h.scalar(`SELECT payload::text FROM outbox_events WHERE event_type=$1 AND payload->>'delivery_id' =
+		(SELECT id::text FROM email_deliveries WHERE dedupe_key='refund_completed:' || $2 || ':1')`,
+		notification.EventEmailRequested, id)
+	task, _ = notification.EmailTask([]byte(again))
+	_ = mux.ProcessTask(t.Context(), task)
+	if len(box.sent) != 1 {
+		t.Errorf("sent = %d after a reversal", len(box.sent))
+	}
+}
+
+// A refund marked paid by mistake (the transfer failed) is undone: it waits
+// again, the ledger gets a REVERSAL, and it can be paid once more.
+func TestReverseRefund(t *testing.T) {
+	h := newHarness(t)
+	o := h.paid(0)
+	h.call(o.player, "POST", "/v1/bookings/"+o.booking+"/cancel", "", 200)
+	id := items(h.call("admin", "GET", "/v1/admin/refunds", "", 200))[0]["id"].(string)
+	path := "/v1/admin/refunds/" + id
+	h.call("admin", "POST", path+"/reverse", `{"reason":"not paid yet"}`, 409)
+	h.call("admin", "POST", path+"/resolve", `{"reference":"TRF-1"}`, 200)
+
+	h.call(o.player, "POST", path+"/reverse", `{"reason":"x"}`, 403)
+	h.call("admin", "POST", path+"/reverse", `{"reason":" "}`, 422)
+	h.call("admin", "POST", "/v1/admin/refunds/"+uuid.NewString()+"/reverse", `{"reason":"x"}`, 404)
+	out := h.call("admin", "POST", path+"/reverse", `{"reason":"transfer bounced"}`, 200)
+	if out["status"] != "REFUND_PENDING" || out["reference"] != nil || out["resolved_by"] != nil {
+		t.Errorf("reversed = %v", out)
+	}
+	h.call("admin", "POST", path+"/reverse", `{"reason":"again"}`, 409)
+	h.invariant()
+
+	price := o.amount[:len(o.amount)-3]
+	if got := h.scalar(`SELECT r.cash_delta || '/' || r.refund_liability_delta || '/' || r.note || '/' || p.entry_type
+		FROM ledger_entries r JOIN ledger_entries p ON p.id = r.reverses_entry_id WHERE r.entry_type='REVERSAL'`); got != price+"/"+price+"/transfer bounced/REFUND_PAID" {
+		t.Errorf("reversal entry = %s", got)
+	}
+	if h.audited("REFUND_REVERSED") != 1 {
+		t.Error("audit entry missing")
+	}
+	sum := h.call("admin", "GET", "/v1/admin/ledger/summary", "", 200)
+	if sum["refunds_paid"] != 0.0 || sum["outstanding_refunds"] != 250000.0 {
+		t.Errorf("summary = %v", sum)
+	}
+
+	// Paid for real, then undone again: each reversal points at its own payment.
+	h.call("admin", "POST", path+"/resolve", `{"reference":"TRF-2"}`, 200)
+	if got := h.count(`email_deliveries WHERE template='refund_completed'`); got != "2" {
+		t.Errorf("completion emails = %s, want one per payment", got)
+	}
+	h.call("admin", "POST", path+"/reverse", `{"reason":"bounced again"}`, 200)
+	if got := h.count(`(SELECT DISTINCT reverses_entry_id FROM ledger_entries WHERE entry_type='REVERSAL') x`); got != "2" {
+		t.Errorf("distinct reversed entries = %s", got)
+	}
+	h.invariant()
 }

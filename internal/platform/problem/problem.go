@@ -36,6 +36,7 @@ const (
 	BookingNotPayable     Code = "BOOKING_NOT_PAYABLE"
 	HoldLimitReached      Code = "HOLD_LIMIT_REACHED"
 	RefundAlreadyResolved Code = "REFUND_ALREADY_RESOLVED"
+	RefundNotResolved     Code = "REFUND_NOT_RESOLVED"
 	PaymentAlreadyReview  Code = "PAYMENT_ALREADY_REVIEWED"
 	TokenInvalidOrExpired Code = "TOKEN_INVALID_OR_EXPIRED"
 	ValidationFailed      Code = "VALIDATION_FAILED"
@@ -71,6 +72,7 @@ var catalogue = map[Code]entry{
 	BookingNotPayable:     {http.StatusConflict, "Booking cannot be paid"},
 	HoldLimitReached:      {http.StatusConflict, "Hold limit reached"},
 	RefundAlreadyResolved: {http.StatusConflict, "Refund already resolved"},
+	RefundNotResolved:     {http.StatusConflict, "Refund not resolved"},
 	PaymentAlreadyReview:  {http.StatusConflict, "Payment already reviewed"},
 	TokenInvalidOrExpired: {http.StatusGone, "Link invalid or expired"},
 	ValidationFailed:      {http.StatusUnprocessableEntity, "Validation failed"},
