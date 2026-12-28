@@ -172,7 +172,7 @@ paths:
     post:
       operationId: cancelBooking
       tags: [booking]
-      summary: Cancel an own booking
+      summary: Cancel an own unpaid booking (a paid one is cancelled by the venue)
       security: [{bearerAuth: []}]
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}

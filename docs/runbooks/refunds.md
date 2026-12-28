@@ -6,11 +6,11 @@ The system never moves money. It records what is owed; an admin pays it outside 
 
 | What happened | Refund |
 |---|---|
-| Player cancels a paid booking more than `refund_cutoff_hours` before the start | `REFUND_PENDING`, full amount |
-| Player cancels at or inside the cutoff | `NOT_ELIGIBLE`, recorded only |
 | Admin cancels a paid booking | `REFUND_PENDING`, full amount |
 | Unpaid hold cancelled or expired | none |
 | Late or wrong-amount payment, admin answers `REFUND_OWED` | `REFUND_PENDING`, the amount received |
+
+A player cannot cancel a paid booking in the system (D-056). They contact the venue, and an admin cancels it with `POST /v1/admin/bookings/{id}/cancel`.
 
 ## Paying a refund
 

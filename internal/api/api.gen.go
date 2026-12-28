@@ -1214,7 +1214,7 @@ type ServerInterface interface {
 	// GetBooking One of the own bookings
 	// (GET /v1/bookings/{id})
 	GetBooking(c *gin.Context, id openapi_types.UUID)
-	// CancelBooking Cancel an own booking
+	// CancelBooking Cancel an own unpaid booking (a paid one is cancelled by the venue)
 	// (POST /v1/bookings/{id}/cancel)
 	CancelBooking(c *gin.Context, id openapi_types.UUID)
 	// StartPayment Start or resume the payment of a held booking
@@ -3368,15 +3368,15 @@ var swaggerSpec = []string{
 	"uV5dh66Sl84jgSvEXIEBlwg5IvGeTM5MjAyanQeJP9ltd82d/9mOxGaJ27x4rG/VfLWXfwfQzbpieqX2",
 	"iR3ZUunrPb16y6P8vVIROlDuUi5SJScUtwhWg73hxHz0yxk7+IDEkd3OKz2jrrRdbk/bxCXaaSjXFsWu",
 	"nK28fiUrwBMqlJ9VIOdaopkizZ250GUrZNYrWtYrztOWc0D3xIXzVJhm3cM38+atEVNGI/EXIj+N0XxB",
-	"BSLRau8XtHrOEDPfI3TUzzQpwC7e4ExZ4q2Pz2rO274CRW0xZ2tggGnb0nVpqBUwqh+sqG8es6nQlb+q",
-	"slLmWl1dC8i+lWcIxzMU3dG0t41QyVKCCDDE07n5wpN5jqCuyTOUxA4dmjbWV2NagFxeMVy2foFCBqdF",
-	"vxuRHKr86zrsjs6v5nqao6bt6nynOdbiw7W9nfoWhgTrYmmiGA3JVZ3oPN9VUtWIpZ90as86MYlUuXil",
-	"G9LfVHQpJzffPBLdsJurQXcchC5P8ti4ih4t3gfDUgXODHJZUIHiEHAKEjoFmGjE+ydTjd4STFA7K/Co",
-	"TcQ49GXXX9XuDVbN1e6KkPUcfV88oXbervqYBum1grTr+rXrXCXfD0K7zAxSfUOQJ04fwbY+9+7+0vsl",
-	"n1iewftltTmbk2f1/Wv1vNlcNvZkFWM7O+Kp0cO1chJI8sM4YGlSgk/Nz3lK6myZ2WqZtjMawQTEaIkS",
-	"ujA3qJQl5pu6h4NBIhvMKBeH/zj4x0Hw8CWfoTKU+dipoopZH5c0dm19W/IhXO98ld4mOAKKaICJ9jXa",
-	"cZnuSy3eSk87jm0LxJr5NrsAVzpf4ynZSxchUMU2OWL4srQgVaqh2ld+RDah0ymK5eenU27H+DIH4yBX",
-	"VvpgLrQowBtGEwSOTs5PL95a3WWj4OHLw/8NAA==",
+	"BSLRau8XtHrOEDPfI3TUzzQpwC7e4ExZ4q2Pz2rO274CRW0xZ2tggGnb0nVpqBUwqh+sqG8es+meAP39",
+	"sTxS/gbqakN5MMDc/urESqlXRcj9l15WA1+v2WsB2bfyaOF4hqI7mva2bSpZSsgBhng6N9+DMo8X1KV6",
+	"hpLYAdFl2ljfmGmBfXlFfNn6dQsZVBf9ykRyqLK16yA9av0Vepqjps3tfKcZ2eIzt72dEReGBOsaamIe",
+	"DalYnRY931UK1oiln+RrzzoxaVe5eKUb0l9gdCknN988bt2w96tBdxyyLk/y2CiMHi3eB8NSvc4Mcll+",
+	"geIQcAoSOgWYaHz8J1ON3hJMCDwrB6lN2zj0ZVdr1e4NVoXW7kqW9Rx9X1Ohdt6uapoG6bVCuutqt+tc",
+	"Jd8PnvuQ6NOnjE7dEy/Btj4O7/4u/CWfWJ7Ba2e1OZuTZ/W1bPW82Vxk9mT1ZTs74qnRw7XiE0jywzhg",
+	"aVICW83PeUrqbJnZapm2MxrBBMRoiRK6MDeolCXmC7yHg0EiG8woF4f/OPjHQfDwJZ+hMpT5NKqiilmf",
+	"ojR2bX2J8iFc73yV3iY40pdDgIn2Ndpxme5LLd5KTzvqbQvEmvk2uy5XOl/jKdlLFyFQpTk5vviytCBV",
+	"YqLaV35yNqHTKYrlx6pTbkcEMwfjIFfWBWEutCjAG0YTBI5Ozk8v3lrdZaPg4cvD/w0A",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

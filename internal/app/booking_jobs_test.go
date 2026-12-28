@@ -28,7 +28,7 @@ func TestWorkerAddressesBookingAndAccountEmails(t *testing.T) {
 		return id
 	}
 	cancelled := confirm(0) // booking_confirmed, then booking_cancelled
-	h.call(a, "POST", "/v1/bookings/"+cancelled.String()+"/cancel", "", 200)
+	h.call("admin", "POST", "/v1/admin/bookings/"+cancelled.String()+"/cancel", `{"reason":"r"}`, 200)
 	abandoned := h.pay(3) // booking.cancelled, then payment:cancel_midtrans
 	h.call(abandoned.player, "POST", "/v1/bookings/"+abandoned.booking+"/cancel", "", 200)
 	late := h.pay(3) // payment_late

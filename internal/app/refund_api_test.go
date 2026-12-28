@@ -6,7 +6,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/hibiken/asynq"
@@ -40,39 +39,20 @@ func (h *harness) invariant() {
 	}
 }
 
-// The player's refund needs strictly more than 24 hours before the start.
-func TestPlayerCancelCutoff(t *testing.T) {
+// A player cancels only before paying (D-056). After that they ask the venue.
+func TestPlayerCannotCancelAPaidBooking(t *testing.T) {
 	h := newHarness(t)
-	early, exact, late := h.paid(0), h.paid(1), h.paid(2)
-	cancel := func(o order) obj {
-		return h.call(o.player, "POST", "/v1/bookings/"+o.booking+"/cancel", "", 200)
+	o := h.paid(0)
+	got := h.call(o.player, "POST", "/v1/bookings/"+o.booking+"/cancel", "", 409)
+	if got["code"] != "BOOKING_NOT_CANCELLABLE" {
+		t.Errorf("code = %v", got["code"])
 	}
-
-	h.clk.Advance(wib(26, 10).Add(-time.Minute).Sub(h.clk.Now())) // 24h01m before
-	out := cancel(early)
-	if r, _ := out["refund"].(obj); r["status"] != "REFUND_PENDING" {
-		t.Errorf("24h01m: refund = %v", out["refund"])
+	view := h.call(o.player, "GET", "/v1/bookings/"+o.booking, "", 200)
+	if view["status"] != "CONFIRMED" || view["refund"] != nil {
+		t.Errorf("status = %v, refund = %v", view["status"], view["refund"])
 	}
-	h.clk.Advance(time.Minute) // exactly 24h
-	cancel(exact)
-	h.clk.Advance(time.Minute) // 23h59m
-	cancel(late)
-
-	for o, want := range map[*order]string{
-		&early: "REFUND_PENDING/PLAYER_CANCEL/" + early.amount[:len(early.amount)-3],
-		&exact: "NOT_ELIGIBLE/PLAYER_CANCEL/" + exact.amount[:len(exact.amount)-3],
-		&late:  "NOT_ELIGIBLE/PLAYER_CANCEL/" + late.amount[:len(late.amount)-3],
-	} {
-		if got := h.refundOf(*o); got != want {
-			t.Errorf("refund = %s, want %s", got, want)
-		}
-	}
-	if got := h.count(`ledger_entries WHERE entry_type='REFUND_OWED'`); got != "1" {
-		t.Errorf("owed entries = %s, want 1", got)
-	}
-	got := h.call(late.player, "GET", "/v1/bookings/"+late.booking, "", 200)
-	if r, _ := got["refund"].(obj); r["status"] != "NOT_ELIGIBLE" {
-		t.Errorf("view = %v", got["refund"])
+	if got := h.refundOf(o); got != "-" {
+		t.Errorf("refund = %s", got)
 	}
 	h.invariant()
 }
@@ -96,7 +76,7 @@ func TestAdminCancelAlwaysOwesAndUnpaidOwesNothing(t *testing.T) {
 func TestResolveRefund(t *testing.T) {
 	h := newHarness(t)
 	o := h.paid(0)
-	h.call(o.player, "POST", "/v1/bookings/"+o.booking+"/cancel", "", 200)
+	h.call("admin", "POST", "/v1/admin/bookings/"+o.booking+"/cancel", `{"reason":"r"}`, 200)
 
 	list := items(h.call("admin", "GET", "/v1/admin/refunds", "", 200))
 	if len(list) != 1 || list[0]["status"] != "REFUND_PENDING" || list[0]["booking_id"] != o.booking {
@@ -160,7 +140,7 @@ func (h *harness) status(token, method, path, body string) int {
 func TestRefundEmails(t *testing.T) {
 	h := newHarness(t)
 	o := h.paid(0)
-	h.call(o.player, "POST", "/v1/bookings/"+o.booking+"/cancel", "", 200)
+	h.call("admin", "POST", "/v1/admin/bookings/"+o.booking+"/cancel", `{"reason":"r"}`, 200)
 	n, err := h.a.Bookings.Notice(t.Context(), uuid.MustParse(o.booking))
 	if err != nil || n.Refund == nil || n.Refund.Status != "REFUND_PENDING" {
 		t.Fatalf("notice = %+v, %v", n.Refund, err)
@@ -200,7 +180,7 @@ func (c *capturedMail) Send(_ context.Context, m notification.Message) error {
 func TestRefundCompletedEmailHasTheReference(t *testing.T) {
 	h := newHarness(t)
 	o := h.paid(0)
-	h.call(o.player, "POST", "/v1/bookings/"+o.booking+"/cancel", "", 200)
+	h.call("admin", "POST", "/v1/admin/bookings/"+o.booking+"/cancel", `{"reason":"r"}`, 200)
 	id := items(h.call("admin", "GET", "/v1/admin/refunds", "", 200))[0]["id"].(string)
 	h.call("admin", "POST", "/v1/admin/refunds/"+id+"/resolve", `{"reference":"TRF-889","note":"internal only"}`, 200)
 
@@ -250,7 +230,7 @@ func TestRefundCompletedEmailHasTheReference(t *testing.T) {
 func TestReverseRefund(t *testing.T) {
 	h := newHarness(t)
 	o := h.paid(0)
-	h.call(o.player, "POST", "/v1/bookings/"+o.booking+"/cancel", "", 200)
+	h.call("admin", "POST", "/v1/admin/bookings/"+o.booking+"/cancel", `{"reason":"r"}`, 200)
 	id := items(h.call("admin", "GET", "/v1/admin/refunds", "", 200))[0]["id"].(string)
 	path := "/v1/admin/refunds/" + id
 	h.call("admin", "POST", path+"/reverse", `{"reason":"not paid yet"}`, 409)

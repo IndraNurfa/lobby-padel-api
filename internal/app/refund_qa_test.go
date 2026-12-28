@@ -153,17 +153,18 @@ func TestQACancelRacesSettlement(t *testing.T) {
 				return 200, nil
 			}
 		})
-		if codes[0] != 200 || codes[1] != 200 || recErr != nil {
+		// A player who loses the race finds the booking paid and is refused.
+		refused := !admin && codes[0] == 409
+		if (codes[0] != 200 && !refused) || codes[1] != 200 || recErr != nil {
 			t.Fatalf("round %d: cancel %d %v, webhook %d, reconcile %v", i, codes[0], bodies[0], codes[1], recErr)
 		}
 		got := h.scalar(`SELECT b.status || '/' || p.status || '/' || coalesce(p.review_reason,'-') || '/' ||
 			coalesce((SELECT r.status || ':' || r.reason FROM refunds r WHERE r.payment_id=p.id),'-')
 			FROM payments p JOIN bookings b ON b.id=p.booking_id WHERE p.id=$1`, o.payment)
-		reason := "PLAYER_CANCEL"
-		if admin {
-			reason = "ADMIN_CANCEL"
+		settled := "CANCELLED/PAID/-/REFUND_PENDING:ADMIN_CANCEL"
+		if !admin {
+			settled = "CONFIRMED/PAID/-/-"
 		}
-		settled := "CANCELLED/PAID/-/REFUND_PENDING:" + reason
 		late := "CANCELLED/PAID/BOOKING_NOT_PENDING/-"
 		if got != settled && got != late {
 			t.Errorf("round %d: %s", i, got)
@@ -173,7 +174,7 @@ func TestQACancelRacesSettlement(t *testing.T) {
 		} else {
 			seen["cancelled first"]++
 		}
-		if n := h.count(`court_claims WHERE booking_id=$1`, o.booking); n != "0" {
+		if n := h.count(`court_claims WHERE booking_id=$1`, o.booking); n != "0" && got != "CONFIRMED/PAID/-/-" {
 			t.Errorf("round %d: claims left = %s", i, n)
 		}
 	}
@@ -183,17 +184,8 @@ func TestQACancelRacesSettlement(t *testing.T) {
 
 func TestQAConcurrentCancels(t *testing.T) {
 	h := newHarness(t)
-	// The last two rounds are inside the cutoff for the player.
-	for i := range 12 {
-		if i == 10 {
-			h.clk.Advance(wib(26, 12).Sub(h.clk.Now()))
-		}
-		var o order
-		if i < 10 {
-			o = h.qaPaid(0, 7+i)
-		} else {
-			o = h.qaPaid(1, i)
-		}
+	for i := range 10 {
+		o := h.qaPaid(0, 7+i)
 		codes, bodies := together(8, func(n int) (int, obj) {
 			if n%2 == 0 {
 				return h.send("admin", "POST", adminCancelPath(o), qaReason, "")
@@ -223,16 +215,8 @@ func TestQAConcurrentCancels(t *testing.T) {
 		if n := h.count(`email_deliveries WHERE template='booking_cancelled' AND dedupe_key LIKE '%' || $1`, o.booking); n != "1" {
 			t.Errorf("round %d: cancellation emails = %s", i, n)
 		}
-		want := "REFUND_PENDING/ADMIN_CANCEL"
-		got := h.scalar(`SELECT status || '/' || reason FROM refunds WHERE booking_id=$1`, o.booking)
-		if strings.HasSuffix(got, "PLAYER_CANCEL") {
-			want = "REFUND_PENDING/PLAYER_CANCEL"
-			if i >= 10 {
-				want = "NOT_ELIGIBLE/PLAYER_CANCEL"
-			}
-		}
-		if got != want {
-			t.Errorf("round %d: refund = %s, want %s", i, got, want)
+		if got := h.scalar(`SELECT status || '/' || reason FROM refunds WHERE booking_id=$1`, o.booking); got != "REFUND_PENDING/ADMIN_CANCEL" {
+			t.Errorf("round %d: refund = %s", i, got)
 		}
 	}
 	h.money()
@@ -300,7 +284,7 @@ func TestQASecondPaymentAndCancellationRefunds(t *testing.T) {
 			case 0:
 				return h.send("admin", "POST", reviewPath(first), qaOwed, "")
 			case 1:
-				return h.send(first.player, "POST", cancelPath(first), "", "")
+				return h.send("admin", "POST", adminCancelPath(first), qaReason, "")
 			default:
 				// A normal payment is never reviewable.
 				return h.send("admin", "POST", reviewPath(second), qaOwed, "")
@@ -311,7 +295,7 @@ func TestQASecondPaymentAndCancellationRefunds(t *testing.T) {
 		}
 		got := h.scalar(`SELECT string_agg(reason || ':' || status || ':' || (payment_id=$2)::text, ',' ORDER BY reason)
 			FROM refunds WHERE booking_id=$1`, first.booking, first.payment)
-		if got != "LATE_PAYMENT:REFUND_PENDING:true,PLAYER_CANCEL:REFUND_PENDING:false" {
+		if got != "ADMIN_CANCEL:REFUND_PENDING:false,LATE_PAYMENT:REFUND_PENDING:true" {
 			t.Errorf("round %d: refunds = %s", i, got)
 		}
 		h.money()
@@ -371,24 +355,6 @@ func TestQALatePaymentsOnACancelledBooking(t *testing.T) {
 	h.money()
 }
 
-// A player too late to be refunded can still be owed a second payment.
-func TestQANotEligibleWithLateSecondPayment(t *testing.T) {
-	h := newHarness(t)
-	first, second := h.qaTwice(0, 10)
-	h.clk.Advance(wib(27, 9).Sub(h.clk.Now()))
-	h.call(second.player, "POST", cancelPath(second), "", 200)
-	h.notify(midtransNote(first, "settlement", first.amount), 200)
-	h.call("admin", "POST", reviewPath(first), qaOwed, 200)
-	got := h.scalar(`SELECT string_agg(reason || ':' || status, ',' ORDER BY reason) FROM refunds WHERE booking_id=$1`,
-		first.booking)
-	if got != "LATE_PAYMENT:REFUND_PENDING,PLAYER_CANCEL:NOT_ELIGIBLE" {
-		t.Errorf("refunds = %s", got)
-	}
-	id := h.scalar(`SELECT id::text FROM refunds WHERE status='NOT_ELIGIBLE'`)
-	h.call("admin", "POST", "/v1/admin/refunds/"+id+"/resolve", qaRef, 409)
-	h.money()
-}
-
 // A notification about a payment arrives while an admin reviews it (Midtrans
 // reports refunds this way). Neither may fail: apply locks booking then
 // payment, so a review that locks payment then booking (through the refund's
@@ -444,7 +410,7 @@ func TestQAReviewWhileNotificationArrives(t *testing.T) {
 func TestQALedgerIsAppendOnly(t *testing.T) {
 	h := newHarness(t)
 	o := h.qaPaid(0, 10)
-	h.call(o.player, "POST", cancelPath(o), "", 200)
+	h.call("admin", "POST", adminCancelPath(o), qaReason, 200)
 	app, err := sql.Open("pgx", h.env["DATABASE_URL"])
 	if err != nil {
 		t.Fatal(err)
@@ -489,7 +455,7 @@ func TestQALedgerIsAppendOnly(t *testing.T) {
 func TestQAOtherVenueAdmin(t *testing.T) {
 	h := newHarness(t)
 	paid, late := h.qaPaid(0, 10), h.qaPay(0, 12)
-	h.call(paid.player, "POST", cancelPath(paid), "", 200)
+	h.call("admin", "POST", adminCancelPath(paid), qaReason, 200)
 	h.notify(midtransNote(late, "settlement", "1000.00"), 200)
 	id := h.scalar(`SELECT id::text FROM refunds`)
 

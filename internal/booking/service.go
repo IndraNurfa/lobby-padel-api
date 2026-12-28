@@ -399,7 +399,7 @@ func (s *Service) Cancel(ctx context.Context, id uuid.UUID, reason string) (View
 			return err
 		}
 		if from == Confirmed {
-			if err := s.refund(ctx, b, actor); err != nil {
+			if err := s.refund(ctx, b); err != nil {
 				return err
 			}
 			if err := s.d.Claims.emails.Request(ctx, *b.UserID, templateCancelled, templateCancelled+":"+b.ID.String()); err != nil {
@@ -426,23 +426,13 @@ func (s *Service) Cancel(ctx context.Context, id uuid.UUID, reason string) (View
 // refund records what a cancelled paid booking owes (LLD 03 section 3.4): an
 // admin's cancellation always the full amount, a player's only when the start
 // is strictly further away than the venue's cutoff.
-func (s *Service) refund(ctx context.Context, b Booking, by Actor) error {
+func (s *Service) refund(ctx context.Context, b Booking) error {
 	paymentID, amount, paid, err := s.d.Payments.Settled(ctx, b.ID)
 	if err != nil || !paid {
 		return err
 	}
 	r := refund.Refund{VenueID: b.VenueID, BookingID: b.ID, PaymentID: paymentID, Amount: amount,
 		Status: refund.Pending, Reason: refund.AdminCancel}
-	if by == ActorPlayer {
-		settings, err := s.d.Venue.Settings(ctx)
-		if err != nil {
-			return err
-		}
-		r.Reason = refund.PlayerCancel
-		if b.StartsAt.Sub(s.d.Clock.Now()) <= time.Duration(settings.RefundCutoffHours)*time.Hour {
-			r.Status = refund.NotEligible
-		}
-	}
 	return s.d.Refunds.Owe(ctx, r)
 }
 

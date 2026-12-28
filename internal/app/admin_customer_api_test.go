@@ -59,7 +59,7 @@ func TestAdminSeesAndFindsTheOnlineCustomer(t *testing.T) {
 		}
 	}
 
-	h.call(o.player, "POST", "/v1/bookings/"+o.booking+"/cancel", "", 200)
+	h.call("admin", "POST", "/v1/admin/bookings/"+o.booking+"/cancel", `{"reason":"r"}`, 200)
 	refunded := first("/v1/admin/refunds")
 	check("refund list", refunded)
 	check("resolve", h.call("admin", "POST", "/v1/admin/refunds/"+refunded["id"].(string)+"/resolve", `{"reference":"TRF-1"}`, 200))

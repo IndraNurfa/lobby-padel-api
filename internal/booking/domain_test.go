@@ -38,7 +38,6 @@ func TestTransitionTable(t *testing.T) {
 		{PendingPayment, Expired, ActorSystem, Online}:    true,
 		{PendingPayment, Cancelled, ActorPlayer, Online}:  true,
 		{PendingPayment, Cancelled, ActorAdmin, Online}:   true,
-		{Confirmed, Cancelled, ActorPlayer, Online}:       true,
 		{Confirmed, Cancelled, ActorAdmin, Online}:        true,
 	}
 	statuses := []Status{None, PendingPayment, Confirmed, Cancelled, Expired}
@@ -73,7 +72,8 @@ func TestTransitionConditions(t *testing.T) {
 		{"cancelled stays cancelled", Change{From: Cancelled, To: Cancelled, Actor: ActorPlayer, Kind: Online, StartsAt: future}, problem.BookingNotCancellable},
 		{"expired cannot be cancelled", Change{From: Expired, To: Cancelled, Actor: ActorPlayer, Kind: Online, StartsAt: future}, problem.BookingNotCancellable},
 		{"started booking", Change{From: Confirmed, To: Cancelled, Actor: ActorAdmin, Kind: Online, StartsAt: now}, problem.BookingStarted},
-		{"not started yet", Change{From: Confirmed, To: Cancelled, Actor: ActorPlayer, Kind: Online, StartsAt: future}, ""},
+		{"a player cannot cancel a paid booking", Change{From: Confirmed, To: Cancelled, Actor: ActorPlayer, Kind: Online, StartsAt: future}, problem.BookingNotCancellable},
+		{"not started yet", Change{From: Confirmed, To: Cancelled, Actor: ActorAdmin, Kind: Online, StartsAt: future}, ""},
 		{"confirm at the deadline", Change{From: PendingPayment, To: Confirmed, Actor: ActorWebhook, Kind: Online, HoldExpiresAt: &now}, ""},
 		{"confirm after the deadline", Change{From: PendingPayment, To: Confirmed, Actor: ActorWebhook, Kind: Online, HoldExpiresAt: &past}, problem.BookingNotPayable},
 		{"confirm a cancelled booking", Change{From: Cancelled, To: Confirmed, Actor: ActorWebhook, Kind: Online}, problem.BookingNotPayable},
