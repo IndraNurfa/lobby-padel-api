@@ -1391,7 +1391,8 @@ components:
         created_at: {type: string, format: date-time}
         user_id: {type: string, format: uuid, description: Admin views only}
         customer_name: {type: string, description: Admin views only}
-        customer_phone: {type: string, description: Admin views only}
+        customer_email: {type: string, description: "Admin views only; online bookings"}
+        customer_phone: {type: string, description: "Admin views only; masked for online bookings"}
     BookingList:
       type: object
       required: [items, page, page_size, total]
@@ -1431,6 +1432,9 @@ components:
       type: object
       required: [id, booking_id, provider, order_id, status, method, amount, is_late, review_status, review_reason, review_note, reviewed_by, reviewed_at, created_at, paid_at]
       properties:
+        customer_name: {type: string}
+        customer_email: {type: string, description: Online bookings only}
+        customer_phone: {type: string, description: Masked for online bookings}
         id: {type: string, format: uuid}
         booking_id: {type: string, format: uuid}
         provider: {type: string}
@@ -1480,6 +1484,9 @@ components:
       type: object
       required: [id, booking_id, payment_id, amount, status, reason, reference, note, resolved_by, resolved_at, created_at]
       properties:
+        customer_name: {type: string}
+        customer_email: {type: string, description: Online bookings only}
+        customer_phone: {type: string, description: Masked for online bookings}
         id: {type: string, format: uuid}
         booking_id: {type: string, format: uuid}
         payment_id: {type: string, format: uuid}
