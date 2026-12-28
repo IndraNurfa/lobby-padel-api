@@ -333,6 +333,14 @@ func (s *Service) Login(ctx context.Context, email, password string, client Clie
 		agent = strings.ToValidUTF8(agent[:300], "")
 	}
 	err = s.c.Store.WithTx(ctx, func(ctx context.Context) error {
+		// Read the status again under the row lock: a suspension that
+		// committed meanwhile has already revoked the sessions it could see.
+		if err := s.repo.lockUser(ctx, u.ID); err != nil {
+			return err
+		}
+		if now, found, err := s.repo.userByID(ctx, u.ID); err != nil || !found || now.Status == StatusSuspended {
+			return errors.Join(err, errSuspended)
+		}
 		if err := s.repo.insertSession(ctx, Session{ID: sessionID, UserID: u.ID, AccessTokenHMAC: s.mac(t.Access),
 			AccessExpiresAt: t.AccessExpiresAt, AbsoluteExpiresAt: absolute, UserAgent: agent, IP: client.IP, CreatedAt: now}); err != nil {
 			return err
