@@ -2,7 +2,7 @@
 
 Backend for Lobby Padel court booking: a modular monolith in Go (Gin, GORM inside repositories only), PostgreSQL, Redis, Midtrans Snap (sandbox). The legacy system is a behavior reference only.
 
-Status: **M8 refunds and ledger.** Accounts, venue and courts, availability, bookings, email, Midtrans payments, refunds and the ledger work; a BCA virtual account payment has been checked against the real sandbox, the other methods not yet ([payments runbook](docs/runbooks/payments.md)). Money is never moved by the system: an admin pays a refund and records it ([refunds runbook](docs/runbooks/refunds.md)). Design lives in [`docs/planning`](docs/planning) (start with `05-engineering-roadmap.md` and `04-lld/README.md`).
+Status: **M9 admin features.** Accounts, venue and courts, availability, bookings, email, Midtrans payments, refunds, the ledger and the admin features work; a BCA virtual account payment has been checked against the real sandbox, the other methods not yet ([payments runbook](docs/runbooks/payments.md)). Money is never moved by the system: an admin pays a refund and records it ([refunds runbook](docs/runbooks/refunds.md)). Design lives in [`docs/planning`](docs/planning) (start with `05-engineering-roadmap.md` and `04-lld/README.md`).
 
 ## Requirements
 
@@ -46,7 +46,9 @@ After editing `api/openapi.yaml`, run `make generate` and commit the result; CI 
 
 ## Endpoints so far
 
-`api/openapi.yaml` is the contract. Public: `GET /v1/venue`, `/v1/courts`, `/v1/availability`. Accounts: `/v1/auth/...` and `/v1/me`. Players: `/v1/bookings` (creating one needs an `Idempotency-Key` header), `/v1/bookings/{id}/payment` and `/v1/payments`. Midtrans posts to `/v1/payments/midtrans/notification`. Admin (`/v1/admin/...`): venue settings and hours, court types, courts, maintenance blocks and bookings (including walk-ins), payments and late-payment review, refunds, and the ledger with summary and CSV export.
+`api/openapi.yaml` is the contract. Public: `GET /v1/venue`, `/v1/courts`, `/v1/availability`. Accounts: `/v1/auth/...` and `/v1/me`. Players: `/v1/bookings` (creating one needs an `Idempotency-Key` header), `/v1/bookings/{id}/payment` and `/v1/payments`. Midtrans posts to `/v1/payments/midtrans/notification`. Admin (`/v1/admin/...`): venue settings and hours, court types, courts, maintenance blocks and bookings (including walk-ins), payments and late-payment review, refunds (including undoing one wrongly marked paid), the ledger with summary and CSV export, user accounts, analytics, the audit log and system events.
+
+To browse and try the API, set `SWAGGER_ENABLED=true`, start the api role and open `/docs` on its port (Swagger UI). It is off by default and always off in production.
 
 ## Accounts
 

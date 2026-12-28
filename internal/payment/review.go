@@ -79,5 +79,10 @@ func (s *Service) Review(ctx context.Context, id uuid.UUID, action, note string)
 		out, _, err = s.d.Repo.adminByID(ctx, who.VenueID, p.ID)
 		return err
 	})
-	return out, err
+	if err != nil {
+		return out, err
+	}
+	one := []AdminPayment{out}
+	err = s.addCustomers(ctx, one)
+	return one[0], err
 }

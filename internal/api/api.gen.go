@@ -112,21 +112,28 @@ func (e ReadinessStatus) Valid() bool {
 
 // AdminPayment defines model for AdminPayment.
 type AdminPayment struct {
-	Amount       int64               `json:"amount"`
-	BookingId    openapi_types.UUID  `json:"booking_id"`
-	CreatedAt    time.Time           `json:"created_at"`
-	Id           openapi_types.UUID  `json:"id"`
-	IsLate       bool                `json:"is_late"`
-	Method       *string             `json:"method"`
-	OrderId      *string             `json:"order_id"`
-	PaidAt       *time.Time          `json:"paid_at"`
-	Provider     string              `json:"provider"`
-	ReviewNote   *string             `json:"review_note"`
-	ReviewReason *string             `json:"review_reason"`
-	ReviewStatus string              `json:"review_status"`
-	ReviewedAt   *time.Time          `json:"reviewed_at"`
-	ReviewedBy   *openapi_types.UUID `json:"reviewed_by"`
-	Status       string              `json:"status"`
+	Amount    int64              `json:"amount"`
+	BookingId openapi_types.UUID `json:"booking_id"`
+	CreatedAt time.Time          `json:"created_at"`
+
+	// CustomerEmail Online bookings only
+	CustomerEmail *string `json:"customer_email,omitempty"`
+	CustomerName  *string `json:"customer_name,omitempty"`
+
+	// CustomerPhone Masked for online bookings
+	CustomerPhone *string             `json:"customer_phone,omitempty"`
+	Id            openapi_types.UUID  `json:"id"`
+	IsLate        bool                `json:"is_late"`
+	Method        *string             `json:"method"`
+	OrderId       *string             `json:"order_id"`
+	PaidAt        *time.Time          `json:"paid_at"`
+	Provider      string              `json:"provider"`
+	ReviewNote    *string             `json:"review_note"`
+	ReviewReason  *string             `json:"review_reason"`
+	ReviewStatus  string              `json:"review_status"`
+	ReviewedAt    *time.Time          `json:"reviewed_at"`
+	ReviewedBy    *openapi_types.UUID `json:"reviewed_by"`
+	Status        string              `json:"status"`
 }
 
 // AdminPaymentDetail defines model for AdminPaymentDetail.
@@ -141,6 +148,147 @@ type AdminPaymentList struct {
 	Page     int            `json:"page"`
 	PageSize int            `json:"page_size"`
 	Total    int            `json:"total"`
+}
+
+// AdminUser defines model for AdminUser.
+type AdminUser struct {
+	CreatedAt       time.Time          `json:"created_at"`
+	Email           string             `json:"email"`
+	EmailVerifiedAt *time.Time         `json:"email_verified_at"`
+	FullName        string             `json:"full_name"`
+	Id              openapi_types.UUID `json:"id"`
+	LastLoginAt     *time.Time         `json:"last_login_at"`
+	Phone           *string            `json:"phone"`
+	Role            string             `json:"role"`
+	Status          string             `json:"status"`
+	SuspendedAt     *time.Time         `json:"suspended_at"`
+	SuspendedReason *string            `json:"suspended_reason"`
+}
+
+// AdminUserList defines model for AdminUserList.
+type AdminUserList struct {
+	Items    []AdminUser `json:"items"`
+	Page     int         `json:"page"`
+	PageSize int         `json:"page_size"`
+	Total    int         `json:"total"`
+}
+
+// AnalyticsBookingRow defines model for AnalyticsBookingRow.
+type AnalyticsBookingRow struct {
+	Cancelled int    `json:"cancelled"`
+	Confirmed int    `json:"confirmed"`
+	Period    string `json:"period"`
+}
+
+// AnalyticsBookings defines model for AnalyticsBookings.
+type AnalyticsBookings struct {
+	From        string                `json:"from"`
+	Granularity string                `json:"granularity"`
+	Rows        []AnalyticsBookingRow `json:"rows"`
+	To          string                `json:"to"`
+}
+
+// AnalyticsCancellationRow defines model for AnalyticsCancellationRow.
+type AnalyticsCancellationRow struct {
+	CancellationRate float64 `json:"cancellation_rate"`
+	Cancelled        int     `json:"cancelled"`
+	Created          int     `json:"created"`
+	Expired          int     `json:"expired"`
+	ExpiryRate       float64 `json:"expiry_rate"`
+	Period           string  `json:"period"`
+}
+
+// AnalyticsCancellations defines model for AnalyticsCancellations.
+type AnalyticsCancellations struct {
+	From        string                     `json:"from"`
+	Granularity string                     `json:"granularity"`
+	Rows        []AnalyticsCancellationRow `json:"rows"`
+	To          string                     `json:"to"`
+}
+
+// AnalyticsPeakHours defines model for AnalyticsPeakHours.
+type AnalyticsPeakHours struct {
+	From        string             `json:"from"`
+	Granularity string             `json:"granularity"`
+	Rows        []AnalyticsPeakRow `json:"rows"`
+	To          string             `json:"to"`
+}
+
+// AnalyticsPeakRow defines model for AnalyticsPeakRow.
+type AnalyticsPeakRow struct {
+	Bookings int    `json:"bookings"`
+	DayType  string `json:"day_type"`
+	Hour     int    `json:"hour"`
+}
+
+// AnalyticsRevenue defines model for AnalyticsRevenue.
+type AnalyticsRevenue struct {
+	From        string                `json:"from"`
+	Granularity string                `json:"granularity"`
+	Rows        []AnalyticsRevenueRow `json:"rows"`
+	To          string                `json:"to"`
+}
+
+// AnalyticsRevenueRow defines model for AnalyticsRevenueRow.
+type AnalyticsRevenueRow struct {
+	Net      int64  `json:"net"`
+	Period   string `json:"period"`
+	Received int64  `json:"received"`
+	Refunded int64  `json:"refunded"`
+}
+
+// AnalyticsSummary defines model for AnalyticsSummary.
+type AnalyticsSummary struct {
+	BookingsCancelled int     `json:"bookings_cancelled"`
+	BookingsConfirmed int     `json:"bookings_confirmed"`
+	CancellationRate  float64 `json:"cancellation_rate"`
+	CashReceived      int64   `json:"cash_received"`
+	CashRefunded      int64   `json:"cash_refunded"`
+	ExpiryRate        float64 `json:"expiry_rate"`
+	From              string  `json:"from"`
+	HoursBooked       int     `json:"hours_booked"`
+	NetCash           int64   `json:"net_cash"`
+	To                string  `json:"to"`
+	UtilizationRate   float64 `json:"utilization_rate"`
+}
+
+// AnalyticsUtilization defines model for AnalyticsUtilization.
+type AnalyticsUtilization struct {
+	From        string                    `json:"from"`
+	Granularity string                    `json:"granularity"`
+	Rows        []AnalyticsUtilizationRow `json:"rows"`
+	To          string                    `json:"to"`
+}
+
+// AnalyticsUtilizationRow defines model for AnalyticsUtilizationRow.
+type AnalyticsUtilizationRow struct {
+	AvailableHours int                `json:"available_hours"`
+	BookedHours    int                `json:"booked_hours"`
+	CourtId        openapi_types.UUID `json:"court_id"`
+	CourtName      string             `json:"court_name"`
+	Period         string             `json:"period"`
+	Rate           float64            `json:"rate"`
+}
+
+// AuditLogEntry defines model for AuditLogEntry.
+type AuditLogEntry struct {
+	Action     string              `json:"action"`
+	ActorId    *openapi_types.UUID `json:"actor_id"`
+	ActorLabel string              `json:"actor_label"`
+	CreatedAt  time.Time           `json:"created_at"`
+	Details    map[string]any      `json:"details"`
+	Id         openapi_types.UUID  `json:"id"`
+	RequestId  *string             `json:"request_id"`
+	TargetId   *openapi_types.UUID `json:"target_id"`
+	TargetType string              `json:"target_type"`
+}
+
+// AuditLogList defines model for AuditLogList.
+type AuditLogList struct {
+	Items    []AuditLogEntry `json:"items"`
+	Page     int             `json:"page"`
+	PageSize int             `json:"page_size"`
+	Total    int             `json:"total"`
 }
 
 // Availability defines model for Availability.
@@ -178,10 +326,13 @@ type Booking struct {
 	Court     BookingCourt `json:"court"`
 	CreatedAt time.Time    `json:"created_at"`
 
+	// CustomerEmail Admin views only; online bookings
+	CustomerEmail *string `json:"customer_email,omitempty"`
+
 	// CustomerName Admin views only
 	CustomerName *string `json:"customer_name,omitempty"`
 
-	// CustomerPhone Admin views only
+	// CustomerPhone Admin views only; masked for online bookings
 	CustomerPhone *string            `json:"customer_phone,omitempty"`
 	EndsAt        time.Time          `json:"ends_at"`
 	HoldExpiresAt *time.Time         `json:"hold_expires_at"`
@@ -490,17 +641,24 @@ type RefreshRequest struct {
 
 // Refund defines model for Refund.
 type Refund struct {
-	Amount     int64               `json:"amount"`
-	BookingId  openapi_types.UUID  `json:"booking_id"`
-	CreatedAt  time.Time           `json:"created_at"`
-	Id         openapi_types.UUID  `json:"id"`
-	Note       *string             `json:"note"`
-	PaymentId  openapi_types.UUID  `json:"payment_id"`
-	Reason     string              `json:"reason"`
-	Reference  *string             `json:"reference"`
-	ResolvedAt *time.Time          `json:"resolved_at"`
-	ResolvedBy *openapi_types.UUID `json:"resolved_by"`
-	Status     string              `json:"status"`
+	Amount    int64              `json:"amount"`
+	BookingId openapi_types.UUID `json:"booking_id"`
+	CreatedAt time.Time          `json:"created_at"`
+
+	// CustomerEmail Online bookings only
+	CustomerEmail *string `json:"customer_email,omitempty"`
+	CustomerName  *string `json:"customer_name,omitempty"`
+
+	// CustomerPhone Masked for online bookings
+	CustomerPhone *string             `json:"customer_phone,omitempty"`
+	Id            openapi_types.UUID  `json:"id"`
+	Note          *string             `json:"note"`
+	PaymentId     openapi_types.UUID  `json:"payment_id"`
+	Reason        string              `json:"reason"`
+	Reference     *string             `json:"reference"`
+	ResolvedAt    *time.Time          `json:"resolved_at"`
+	ResolvedBy    *openapi_types.UUID `json:"resolved_by"`
+	Status        string              `json:"status"`
 }
 
 // RefundList defines model for RefundList.
@@ -515,6 +673,11 @@ type RefundList struct {
 type RefundResolve struct {
 	Note      *string `json:"note,omitempty"`
 	Reference string  `json:"reference"`
+}
+
+// RefundReverse defines model for RefundReverse.
+type RefundReverse struct {
+	Reason string `json:"reason"`
 }
 
 // RegisterRequest defines model for RegisterRequest.
@@ -553,6 +716,27 @@ type Slot struct {
 	StartsAt  time.Time          `json:"starts_at"`
 }
 
+// SystemEvent defines model for SystemEvent.
+type SystemEvent struct {
+	BookingId  *openapi_types.UUID `json:"booking_id"`
+	Details    map[string]any      `json:"details"`
+	Id         openapi_types.UUID  `json:"id"`
+	OccurredAt time.Time           `json:"occurred_at"`
+	PaymentId  *openapi_types.UUID `json:"payment_id"`
+	RequestId  *string             `json:"request_id"`
+	Severity   string              `json:"severity"`
+	Type       string              `json:"type"`
+	UserId     *openapi_types.UUID `json:"user_id"`
+}
+
+// SystemEventList defines model for SystemEventList.
+type SystemEventList struct {
+	Items    []SystemEvent `json:"items"`
+	Page     int           `json:"page"`
+	PageSize int           `json:"page_size"`
+	Total    int           `json:"total"`
+}
+
 // TokenPair defines model for TokenPair.
 type TokenPair struct {
 	AccessExpiresAt  time.Time `json:"access_expires_at"`
@@ -565,6 +749,11 @@ type TokenPair struct {
 // TokenRequest defines model for TokenRequest.
 type TokenRequest struct {
 	Token string `json:"token"`
+}
+
+// UserSuspend defines model for UserSuspend.
+type UserSuspend struct {
+	Reason string `json:"reason"`
 }
 
 // Venue defines model for Venue.
@@ -617,18 +806,72 @@ type WalkInCreate struct {
 	StartsAt      time.Time `json:"starts_at"`
 }
 
+// AdminAnalyticsBookingsParams defines parameters for AdminAnalyticsBookings.
+type AdminAnalyticsBookingsParams struct {
+	From        *string `form:"from,omitempty" json:"from,omitempty"`
+	To          *string `form:"to,omitempty" json:"to,omitempty"`
+	Granularity *string `form:"granularity,omitempty" json:"granularity,omitempty"`
+}
+
+// AdminAnalyticsCancellationsParams defines parameters for AdminAnalyticsCancellations.
+type AdminAnalyticsCancellationsParams struct {
+	From        *string `form:"from,omitempty" json:"from,omitempty"`
+	To          *string `form:"to,omitempty" json:"to,omitempty"`
+	Granularity *string `form:"granularity,omitempty" json:"granularity,omitempty"`
+}
+
+// AdminAnalyticsPeakHoursParams defines parameters for AdminAnalyticsPeakHours.
+type AdminAnalyticsPeakHoursParams struct {
+	From        *string `form:"from,omitempty" json:"from,omitempty"`
+	To          *string `form:"to,omitempty" json:"to,omitempty"`
+	Granularity *string `form:"granularity,omitempty" json:"granularity,omitempty"`
+}
+
+// AdminAnalyticsRevenueParams defines parameters for AdminAnalyticsRevenue.
+type AdminAnalyticsRevenueParams struct {
+	From        *string `form:"from,omitempty" json:"from,omitempty"`
+	To          *string `form:"to,omitempty" json:"to,omitempty"`
+	Granularity *string `form:"granularity,omitempty" json:"granularity,omitempty"`
+}
+
+// AdminAnalyticsSummaryParams defines parameters for AdminAnalyticsSummary.
+type AdminAnalyticsSummaryParams struct {
+	From        *string `form:"from,omitempty" json:"from,omitempty"`
+	To          *string `form:"to,omitempty" json:"to,omitempty"`
+	Granularity *string `form:"granularity,omitempty" json:"granularity,omitempty"`
+}
+
+// AdminAnalyticsUtilizationParams defines parameters for AdminAnalyticsUtilization.
+type AdminAnalyticsUtilizationParams struct {
+	From        *string `form:"from,omitempty" json:"from,omitempty"`
+	To          *string `form:"to,omitempty" json:"to,omitempty"`
+	Granularity *string `form:"granularity,omitempty" json:"granularity,omitempty"`
+}
+
+// AdminListAuditLogParams defines parameters for AdminListAuditLog.
+type AdminListAuditLogParams struct {
+	Action     *string             `form:"action,omitempty" json:"action,omitempty"`
+	ActorId    *openapi_types.UUID `form:"actor_id,omitempty" json:"actor_id,omitempty"`
+	TargetType *string             `form:"target_type,omitempty" json:"target_type,omitempty"`
+	From       *string             `form:"from,omitempty" json:"from,omitempty"`
+	To         *string             `form:"to,omitempty" json:"to,omitempty"`
+	Page       *int                `form:"page,omitempty" json:"page,omitempty"`
+	PageSize   *int                `form:"page_size,omitempty" json:"page_size,omitempty"`
+}
+
 // AdminListBookingsParams defines parameters for AdminListBookings.
 type AdminListBookingsParams struct {
-	Status   *string             `form:"status,omitempty" json:"status,omitempty"`
-	Phase    *string             `form:"phase,omitempty" json:"phase,omitempty"`
-	From     *string             `form:"from,omitempty" json:"from,omitempty"`
-	To       *string             `form:"to,omitempty" json:"to,omitempty"`
-	Kind     *string             `form:"kind,omitempty" json:"kind,omitempty"`
-	CourtId  *openapi_types.UUID `form:"court_id,omitempty" json:"court_id,omitempty"`
-	UserId   *openapi_types.UUID `form:"user_id,omitempty" json:"user_id,omitempty"`
-	Q        *string             `form:"q,omitempty" json:"q,omitempty"`
-	Page     *int                `form:"page,omitempty" json:"page,omitempty"`
-	PageSize *int                `form:"page_size,omitempty" json:"page_size,omitempty"`
+	Status        *string             `form:"status,omitempty" json:"status,omitempty"`
+	Phase         *string             `form:"phase,omitempty" json:"phase,omitempty"`
+	From          *string             `form:"from,omitempty" json:"from,omitempty"`
+	To            *string             `form:"to,omitempty" json:"to,omitempty"`
+	Kind          *string             `form:"kind,omitempty" json:"kind,omitempty"`
+	CourtId       *openapi_types.UUID `form:"court_id,omitempty" json:"court_id,omitempty"`
+	UserId        *openapi_types.UUID `form:"user_id,omitempty" json:"user_id,omitempty"`
+	Q             *string             `form:"q,omitempty" json:"q,omitempty"`
+	PaymentStatus *string             `form:"payment_status,omitempty" json:"payment_status,omitempty"`
+	Page          *int                `form:"page,omitempty" json:"page,omitempty"`
+	PageSize      *int                `form:"page_size,omitempty" json:"page_size,omitempty"`
 }
 
 // AdminListCourtTypesParams defines parameters for AdminListCourtTypes.
@@ -688,6 +931,25 @@ type AdminListPaymentsParams struct {
 // AdminListRefundsParams defines parameters for AdminListRefunds.
 type AdminListRefundsParams struct {
 	Status   *string `form:"status,omitempty" json:"status,omitempty"`
+	Page     *int    `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *int    `form:"page_size,omitempty" json:"page_size,omitempty"`
+}
+
+// AdminListSystemEventsParams defines parameters for AdminListSystemEvents.
+type AdminListSystemEventsParams struct {
+	Severity *string `form:"severity,omitempty" json:"severity,omitempty"`
+	Type     *string `form:"type,omitempty" json:"type,omitempty"`
+	From     *string `form:"from,omitempty" json:"from,omitempty"`
+	To       *string `form:"to,omitempty" json:"to,omitempty"`
+	Page     *int    `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *int    `form:"page_size,omitempty" json:"page_size,omitempty"`
+}
+
+// AdminListUsersParams defines parameters for AdminListUsers.
+type AdminListUsersParams struct {
+	Status   *string `form:"status,omitempty" json:"status,omitempty"`
+	Role     *string `form:"role,omitempty" json:"role,omitempty"`
+	Q        *string `form:"q,omitempty" json:"q,omitempty"`
 	Page     *int    `form:"page,omitempty" json:"page,omitempty"`
 	PageSize *int    `form:"page_size,omitempty" json:"page_size,omitempty"`
 }
@@ -752,6 +1014,12 @@ type AdminReviewPaymentJSONRequestBody = PaymentReview
 // AdminResolveRefundJSONRequestBody defines body for AdminResolveRefund for application/json ContentType.
 type AdminResolveRefundJSONRequestBody = RefundResolve
 
+// AdminReverseRefundJSONRequestBody defines body for AdminReverseRefund for application/json ContentType.
+type AdminReverseRefundJSONRequestBody = RefundReverse
+
+// AdminSuspendUserJSONRequestBody defines body for AdminSuspendUser for application/json ContentType.
+type AdminSuspendUserJSONRequestBody = UserSuspend
+
 // AdminUpdateVenueJSONRequestBody defines body for AdminUpdateVenue for application/json ContentType.
 type AdminUpdateVenueJSONRequestBody = VenueSettingsUpdate
 
@@ -793,6 +1061,27 @@ type ServerInterface interface {
 	// GetReadyz Readiness
 	// (GET /readyz)
 	GetReadyz(c *gin.Context)
+	// AdminAnalyticsBookings Confirmed and cancelled bookings over time
+	// (GET /v1/admin/analytics/bookings)
+	AdminAnalyticsBookings(c *gin.Context, params AdminAnalyticsBookingsParams)
+	// AdminAnalyticsCancellations Cancellation and expiry rates
+	// (GET /v1/admin/analytics/cancellations)
+	AdminAnalyticsCancellations(c *gin.Context, params AdminAnalyticsCancellationsParams)
+	// AdminAnalyticsPeakHours Confirmed bookings by start hour
+	// (GET /v1/admin/analytics/peak-hours)
+	AdminAnalyticsPeakHours(c *gin.Context, params AdminAnalyticsPeakHoursParams)
+	// AdminAnalyticsRevenue Money received and refunded over time
+	// (GET /v1/admin/analytics/revenue)
+	AdminAnalyticsRevenue(c *gin.Context, params AdminAnalyticsRevenueParams)
+	// AdminAnalyticsSummary Totals of the period
+	// (GET /v1/admin/analytics/summary)
+	AdminAnalyticsSummary(c *gin.Context, params AdminAnalyticsSummaryParams)
+	// AdminAnalyticsUtilization Booked against available hours per court
+	// (GET /v1/admin/analytics/utilization)
+	AdminAnalyticsUtilization(c *gin.Context, params AdminAnalyticsUtilizationParams)
+	// AdminListAuditLog What admins did
+	// (GET /v1/admin/audit-log)
+	AdminListAuditLog(c *gin.Context, params AdminListAuditLogParams)
 	// AdminDeleteBlock Remove a block
 	// (DELETE /v1/admin/blocks/{id})
 	AdminDeleteBlock(c *gin.Context, id openapi_types.UUID)
@@ -856,6 +1145,27 @@ type ServerInterface interface {
 	// AdminResolveRefund Mark a refund as paid back
 	// (POST /v1/admin/refunds/{id}/resolve)
 	AdminResolveRefund(c *gin.Context, id openapi_types.UUID)
+	// AdminReverseRefund Undo a refund wrongly marked as paid
+	// (POST /v1/admin/refunds/{id}/reverse)
+	AdminReverseRefund(c *gin.Context, id openapi_types.UUID)
+	// AdminListSystemEvents Operational events
+	// (GET /v1/admin/system-events)
+	AdminListSystemEvents(c *gin.Context, params AdminListSystemEventsParams)
+	// AdminListUsers Accounts
+	// (GET /v1/admin/users)
+	AdminListUsers(c *gin.Context, params AdminListUsersParams)
+	// AdminGetUser One account
+	// (GET /v1/admin/users/{id})
+	AdminGetUser(c *gin.Context, id openapi_types.UUID)
+	// AdminReactivateUser Lift a suspension
+	// (POST /v1/admin/users/{id}/reactivate)
+	AdminReactivateUser(c *gin.Context, id openapi_types.UUID)
+	// AdminRevokeUserSessions End every session of an account
+	// (POST /v1/admin/users/{id}/revoke-sessions)
+	AdminRevokeUserSessions(c *gin.Context, id openapi_types.UUID)
+	// AdminSuspendUser Block an account and end its sessions
+	// (POST /v1/admin/users/{id}/suspend)
+	AdminSuspendUser(c *gin.Context, id openapi_types.UUID)
 	// AdminGetVenue Venue settings
 	// (GET /v1/admin/venue)
 	AdminGetVenue(c *gin.Context)
@@ -904,7 +1214,7 @@ type ServerInterface interface {
 	// GetBooking One of the own bookings
 	// (GET /v1/bookings/{id})
 	GetBooking(c *gin.Context, id openapi_types.UUID)
-	// CancelBooking Cancel an own booking
+	// CancelBooking Cancel an own unpaid booking (a paid one is cancelled by the venue)
 	// (POST /v1/bookings/{id}/cancel)
 	CancelBooking(c *gin.Context, id openapi_types.UUID)
 	// StartPayment Start or resume the payment of a held booking
@@ -969,6 +1279,339 @@ func (siw *ServerInterfaceWrapper) GetReadyz(c *gin.Context) {
 	}
 
 	siw.Handler.GetReadyz(c)
+}
+
+// AdminAnalyticsBookings operation middleware
+func (siw *ServerInterfaceWrapper) AdminAnalyticsBookings(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminAnalyticsBookingsParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", c.Request.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter from: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", c.Request.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter to: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "granularity" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "granularity", c.Request.URL.Query(), &params.Granularity, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter granularity: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminAnalyticsBookings(c, params)
+}
+
+// AdminAnalyticsCancellations operation middleware
+func (siw *ServerInterfaceWrapper) AdminAnalyticsCancellations(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminAnalyticsCancellationsParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", c.Request.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter from: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", c.Request.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter to: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "granularity" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "granularity", c.Request.URL.Query(), &params.Granularity, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter granularity: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminAnalyticsCancellations(c, params)
+}
+
+// AdminAnalyticsPeakHours operation middleware
+func (siw *ServerInterfaceWrapper) AdminAnalyticsPeakHours(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminAnalyticsPeakHoursParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", c.Request.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter from: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", c.Request.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter to: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "granularity" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "granularity", c.Request.URL.Query(), &params.Granularity, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter granularity: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminAnalyticsPeakHours(c, params)
+}
+
+// AdminAnalyticsRevenue operation middleware
+func (siw *ServerInterfaceWrapper) AdminAnalyticsRevenue(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminAnalyticsRevenueParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", c.Request.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter from: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", c.Request.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter to: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "granularity" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "granularity", c.Request.URL.Query(), &params.Granularity, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter granularity: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminAnalyticsRevenue(c, params)
+}
+
+// AdminAnalyticsSummary operation middleware
+func (siw *ServerInterfaceWrapper) AdminAnalyticsSummary(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminAnalyticsSummaryParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", c.Request.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter from: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", c.Request.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter to: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "granularity" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "granularity", c.Request.URL.Query(), &params.Granularity, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter granularity: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminAnalyticsSummary(c, params)
+}
+
+// AdminAnalyticsUtilization operation middleware
+func (siw *ServerInterfaceWrapper) AdminAnalyticsUtilization(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminAnalyticsUtilizationParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", c.Request.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter from: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", c.Request.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter to: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "granularity" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "granularity", c.Request.URL.Query(), &params.Granularity, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter granularity: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminAnalyticsUtilization(c, params)
+}
+
+// AdminListAuditLog operation middleware
+func (siw *ServerInterfaceWrapper) AdminListAuditLog(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminListAuditLogParams
+
+	// ------------- Optional query parameter "action" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "action", c.Request.URL.Query(), &params.Action, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter action: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "actor_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "actor_id", c.Request.URL.Query(), &params.ActorId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter actor_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "target_type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "target_type", c.Request.URL.Query(), &params.TargetType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter target_type: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", c.Request.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter from: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", c.Request.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter to: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", c.Request.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter page: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", c.Request.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter page_size: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminListAuditLog(c, params)
 }
 
 // AdminDeleteBlock operation middleware
@@ -1066,6 +1709,14 @@ func (siw *ServerInterfaceWrapper) AdminListBookings(c *gin.Context) {
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", c.Request.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter q: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "payment_status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "payment_status", c.Request.URL.Query(), &params.PaymentStatus, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter payment_status: %w", err), http.StatusBadRequest)
 		return
 	}
 
@@ -1727,6 +2378,257 @@ func (siw *ServerInterfaceWrapper) AdminResolveRefund(c *gin.Context) {
 	siw.Handler.AdminResolveRefund(c, id)
 }
 
+// AdminReverseRefund operation middleware
+func (siw *ServerInterfaceWrapper) AdminReverseRefund(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminReverseRefund(c, id)
+}
+
+// AdminListSystemEvents operation middleware
+func (siw *ServerInterfaceWrapper) AdminListSystemEvents(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminListSystemEventsParams
+
+	// ------------- Optional query parameter "severity" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "severity", c.Request.URL.Query(), &params.Severity, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter severity: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "type", c.Request.URL.Query(), &params.Type, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter type: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", c.Request.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter from: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", c.Request.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter to: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", c.Request.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter page: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", c.Request.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter page_size: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminListSystemEvents(c, params)
+}
+
+// AdminListUsers operation middleware
+func (siw *ServerInterfaceWrapper) AdminListUsers(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminListUsersParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", c.Request.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter status: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "role" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "role", c.Request.URL.Query(), &params.Role, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter role: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", c.Request.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter q: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", c.Request.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter page: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", c.Request.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter page_size: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminListUsers(c, params)
+}
+
+// AdminGetUser operation middleware
+func (siw *ServerInterfaceWrapper) AdminGetUser(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminGetUser(c, id)
+}
+
+// AdminReactivateUser operation middleware
+func (siw *ServerInterfaceWrapper) AdminReactivateUser(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminReactivateUser(c, id)
+}
+
+// AdminRevokeUserSessions operation middleware
+func (siw *ServerInterfaceWrapper) AdminRevokeUserSessions(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminRevokeUserSessions(c, id)
+}
+
+// AdminSuspendUser operation middleware
+func (siw *ServerInterfaceWrapper) AdminSuspendUser(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminSuspendUser(c, id)
+}
+
 // AdminGetVenue operation middleware
 func (siw *ServerInterfaceWrapper) AdminGetVenue(c *gin.Context) {
 
@@ -2319,6 +3221,20 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/v1/admin/payments/:id/review", wrapper.AdminReviewPayment)
 	router.GET(options.BaseURL+"/v1/admin/refunds", wrapper.AdminListRefunds)
 	router.POST(options.BaseURL+"/v1/admin/refunds/:id/resolve", wrapper.AdminResolveRefund)
+	router.POST(options.BaseURL+"/v1/admin/refunds/:id/reverse", wrapper.AdminReverseRefund)
+	router.GET(options.BaseURL+"/v1/admin/users", wrapper.AdminListUsers)
+	router.GET(options.BaseURL+"/v1/admin/users/:id", wrapper.AdminGetUser)
+	router.POST(options.BaseURL+"/v1/admin/users/:id/suspend", wrapper.AdminSuspendUser)
+	router.POST(options.BaseURL+"/v1/admin/users/:id/reactivate", wrapper.AdminReactivateUser)
+	router.POST(options.BaseURL+"/v1/admin/users/:id/revoke-sessions", wrapper.AdminRevokeUserSessions)
+	router.GET(options.BaseURL+"/v1/admin/analytics/summary", wrapper.AdminAnalyticsSummary)
+	router.GET(options.BaseURL+"/v1/admin/analytics/bookings", wrapper.AdminAnalyticsBookings)
+	router.GET(options.BaseURL+"/v1/admin/analytics/revenue", wrapper.AdminAnalyticsRevenue)
+	router.GET(options.BaseURL+"/v1/admin/analytics/utilization", wrapper.AdminAnalyticsUtilization)
+	router.GET(options.BaseURL+"/v1/admin/analytics/cancellations", wrapper.AdminAnalyticsCancellations)
+	router.GET(options.BaseURL+"/v1/admin/analytics/peak-hours", wrapper.AdminAnalyticsPeakHours)
+	router.GET(options.BaseURL+"/v1/admin/audit-log", wrapper.AdminListAuditLog)
+	router.GET(options.BaseURL+"/v1/admin/system-events", wrapper.AdminListSystemEvents)
 	router.GET(options.BaseURL+"/v1/admin/ledger", wrapper.AdminListLedger)
 	router.GET(options.BaseURL+"/v1/admin/ledger/summary", wrapper.AdminLedgerSummary)
 	router.GET(options.BaseURL+"/v1/admin/ledger/export.csv", wrapper.AdminExportLedger)
@@ -2358,89 +3274,109 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

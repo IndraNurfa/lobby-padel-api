@@ -43,7 +43,7 @@ func BindJSON(c *gin.Context, dst any) error {
 	if dec.More() {
 		return problem.New(problem.BadRequest, "Request body must contain a single JSON value.")
 	}
-	return nil
+	return rejectNUL(body)
 }
 
 func describeJSONError(err error) string {
@@ -64,4 +64,36 @@ func describeJSONError(err error) string {
 	default:
 		return "Request body is invalid."
 	}
+}
+
+// rejectNUL refuses a NUL character in any text of the body: PostgreSQL cannot
+// store it, which would turn bad input into a 500. body is valid JSON.
+func rejectNUL(body []byte) error {
+	var v any
+	if err := json.Unmarshal(body, &v); err != nil {
+		return problem.New(problem.BadRequest, "Request body is not valid JSON.")
+	}
+	var bad []problem.FieldError
+	var walk func(field string, v any)
+	walk = func(field string, v any) {
+		switch x := v.(type) {
+		case string:
+			if strings.ContainsRune(x, 0) {
+				bad = append(bad, problem.FieldError{Field: field, Code: "INVALID", Message: "Remove the NUL character."})
+			}
+		case map[string]any:
+			for k, item := range x {
+				walk(k, item)
+			}
+		case []any:
+			for _, item := range x {
+				walk(field, item)
+			}
+		}
+	}
+	walk("body", v)
+	if bad != nil {
+		return problem.Validation(bad...)
+	}
+	return nil
 }

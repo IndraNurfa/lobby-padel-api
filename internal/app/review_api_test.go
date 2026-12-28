@@ -60,7 +60,7 @@ func TestReviewLatePayment(t *testing.T) {
 func TestLedgerInvariantCheck(t *testing.T) {
 	h := newHarness(t)
 	o := h.paid(0)
-	h.call(o.player, "POST", "/v1/bookings/"+o.booking+"/cancel", "", 200)
+	h.call("admin", "POST", "/v1/admin/bookings/"+o.booking+"/cancel", `{"reason":"r"}`, 200)
 	s, err := NewScheduler(t.Context(), load(t, h.env), testLogger(&bytes.Buffer{}))
 	if err != nil {
 		t.Fatal(err)
@@ -95,8 +95,6 @@ func TestRefundScenariosKeepTheLedgerBalanced(t *testing.T) {
 			h.call("admin", "POST", "/v1/admin/payments/"+o.payment+"/review", `{"action":"REFUND_OWED","note":"n"}`, 200)
 		case late:
 			h.call("admin", "POST", "/v1/admin/payments/"+o.payment+"/review", `{"action":"NO_REFUND","note":"n"}`, 200)
-		case rng.IntN(2) == 0:
-			h.call(o.player, "POST", "/v1/bookings/"+o.booking+"/cancel", "", 200)
 		default:
 			h.call("admin", "POST", "/v1/admin/bookings/"+o.booking+"/cancel", `{"reason":"r"}`, 200)
 		}

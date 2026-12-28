@@ -17,6 +17,7 @@ import (
 	"github.com/IndraNurfa/lobby-padel-api/internal/audit"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/auth"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/clock"
+	"github.com/IndraNurfa/lobby-padel-api/internal/platform/contact"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/crypto"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/db"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/httpx"
@@ -33,9 +34,12 @@ type Emails interface {
 }
 
 // Users locks a user row, so that one player's holds are counted one request
-// at a time. The identity module implements it.
+// at a time, and tells admins who booked. The identity module implements it.
 type Users interface {
 	LockUser(ctx context.Context, userID uuid.UUID) error
+	// Contacts and Matching serve the admin views.
+	Contacts(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]contact.Contact, error)
+	Matching(ctx context.Context, q string) ([]uuid.UUID, error)
 }
 
 // OfflinePayment is money taken at the desk for a walk-in.
@@ -395,7 +399,7 @@ func (s *Service) Cancel(ctx context.Context, id uuid.UUID, reason string) (View
 			return err
 		}
 		if from == Confirmed {
-			if err := s.refund(ctx, b, actor); err != nil {
+			if err := s.refund(ctx, b); err != nil {
 				return err
 			}
 			if err := s.d.Claims.emails.Request(ctx, *b.UserID, templateCancelled, templateCancelled+":"+b.ID.String()); err != nil {
@@ -422,23 +426,13 @@ func (s *Service) Cancel(ctx context.Context, id uuid.UUID, reason string) (View
 // refund records what a cancelled paid booking owes (LLD 03 section 3.4): an
 // admin's cancellation always the full amount, a player's only when the start
 // is strictly further away than the venue's cutoff.
-func (s *Service) refund(ctx context.Context, b Booking, by Actor) error {
+func (s *Service) refund(ctx context.Context, b Booking) error {
 	paymentID, amount, paid, err := s.d.Payments.Settled(ctx, b.ID)
 	if err != nil || !paid {
 		return err
 	}
 	r := refund.Refund{VenueID: b.VenueID, BookingID: b.ID, PaymentID: paymentID, Amount: amount,
 		Status: refund.Pending, Reason: refund.AdminCancel}
-	if by == ActorPlayer {
-		settings, err := s.d.Venue.Settings(ctx)
-		if err != nil {
-			return err
-		}
-		r.Reason = refund.PlayerCancel
-		if b.StartsAt.Sub(s.d.Clock.Now()) <= time.Duration(settings.RefundCutoffHours)*time.Hour {
-			r.Status = refund.NotEligible
-		}
-	}
 	return s.d.Refunds.Owe(ctx, r)
 }
 
@@ -605,24 +599,72 @@ func (s *Service) views(ctx context.Context, list []Booking) ([]View, error) {
 	return out, nil
 }
 
-// adminViews adds who booked. The walk-in phone is shown in full to admins
-// (LLD 04 section 3).
+// adminViews adds who booked.
 func (s *Service) adminViews(ctx context.Context, list []Booking) ([]View, error) {
 	out, err := s.views(ctx, list)
 	if err != nil {
 		return nil, err
 	}
+	who, err := s.contacts(ctx, list)
+	if err != nil {
+		return nil, err
+	}
 	for i, b := range list {
-		out[i].UserID, out[i].CustomerName = b.UserID, b.CustomerName
+		c := who[b.ID]
+		out[i].UserID = b.UserID
+		if c.Name != "" {
+			out[i].CustomerName = &c.Name
+		}
+		out[i].CustomerEmail, out[i].CustomerPhone = c.Email, c.Phone
+	}
+	return out, nil
+}
+
+// contacts is who booked, by booking id: the account of an online booking, or
+// what the desk wrote down for a walk-in, whose phone admins see in full.
+func (s *Service) contacts(ctx context.Context, list []Booking) (map[uuid.UUID]contact.Contact, error) {
+	var ids []uuid.UUID
+	for _, b := range list {
+		if b.UserID != nil {
+			ids = append(ids, *b.UserID)
+		}
+	}
+	accounts, err := s.d.Users.Contacts(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]contact.Contact, len(list))
+	for _, b := range list {
+		var c contact.Contact
+		if b.UserID != nil {
+			c = accounts[*b.UserID]
+		}
+		if b.CustomerName != nil {
+			c.Name = *b.CustomerName
+		}
 		if len(b.CustomerPhone) > 0 {
 			plain, err := s.d.Phones.Decrypt(b.CustomerPhone, b.ID[:])
 			if err != nil {
 				return nil, fmt.Errorf("booking: phone: %w", err)
 			}
-			out[i].CustomerPhone = string(plain)
+			c.Phone = string(plain)
 		}
+		out[b.ID] = c
 	}
 	return out, nil
+}
+
+// Customers is who made each booking, for the admin views of payments and
+// refunds. The caller passes ids of its own venue only.
+func (s *Service) Customers(ctx context.Context, bookingIDs []uuid.UUID) (map[uuid.UUID]contact.Contact, error) {
+	if len(bookingIDs) == 0 {
+		return nil, nil
+	}
+	list, err := s.d.Claims.byIDs(ctx, bookingIDs)
+	if err != nil {
+		return nil, err
+	}
+	return s.contacts(ctx, list)
 }
 
 func (s *Service) present(ctx context.Context, list []Booking) ([]View, error) {
@@ -646,24 +688,31 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (View, error) {
 }
 
 // Filter narrows a list. From and To are venue dates, both included. Kind,
-// CourtID, UserID and Customer are for admins.
+// CourtID, UserID, Customer and PaymentStatus are for admins.
 type Filter struct {
 	Status, Phase, Kind, From, To, Customer string
-	CourtID, UserID                         *uuid.UUID
+	// PaymentStatus is the status of the latest payment.
+	PaymentStatus   string
+	CourtID, UserID *uuid.UUID
 }
 
 func (f Filter) query() (query, []problem.FieldError) {
 	q := query{status: Status(f.Status), phase: Phase(f.Phase), kind: Kind(f.Kind),
-		customer: f.Customer, courtID: f.CourtID, userID: f.UserID}
+		customer: f.Customer, courtID: f.CourtID, userID: f.UserID, paymentStatus: f.PaymentStatus}
 	var bad []problem.FieldError
 	oneOf := func(field, v string, allowed ...string) {
 		if v != "" && !slices.Contains(allowed, v) {
 			bad = append(bad, fieldError(field, "INVALID", "Use "+strings.Join(allowed, ", ")+"."))
 		}
 	}
+	// PostgreSQL refuses these bytes, which would turn a bad search into a 500.
+	if !utf8.ValidString(f.Customer) || strings.ContainsFunc(f.Customer, unicode.IsControl) {
+		bad = append(bad, fieldError("q", "INVALID", "Use printable characters."))
+	}
 	oneOf("status", f.Status, string(PendingPayment), string(Confirmed), string(Cancelled), string(Expired))
 	oneOf("phase", f.Phase, string(Upcoming), string(InProgress), string(Completed))
 	oneOf("kind", f.Kind, string(Online), string(KindWalkIn))
+	oneOf("payment_status", f.PaymentStatus, "PENDING", "PAID", "FAILED", "EXPIRED", "CANCELLED")
 	date := func(field, v string, days int) *time.Time {
 		if v == "" {
 			return nil
@@ -696,6 +745,13 @@ func (s *Service) List(ctx context.Context, f Filter, p httpx.Page) ([]View, int
 			return nil, 0, err
 		}
 		q.venueID, q.userID = v.ID, &who.UserID
+	}
+	if q.customer != "" && isAdmin(who) {
+		ids, err := s.d.Users.Matching(ctx, q.customer)
+		if err != nil {
+			return nil, 0, err
+		}
+		q.customerIDs = ids
 	}
 	rows, total, err := s.d.Claims.list(ctx, q, p.Size, p.Offset())
 	if err != nil {

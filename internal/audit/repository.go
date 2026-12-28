@@ -114,3 +114,99 @@ func (s *SystemEvents) Purge(ctx context.Context) error {
 	}
 	return s.Record(ctx, Info, SystemEventsPurged, map[string]any{"count": total})
 }
+
+// listQuery filters the audit log and system events; zero values do not filter.
+type listQuery struct {
+	venueID            uuid.UUID // audit log only: system events have no venue
+	actorID            *uuid.UUID
+	action, targetType string
+	severity, typ      string
+	from, to           *time.Time // [from, to)
+}
+
+// filter builds a WHERE clause from fixed column conditions and bound values.
+type filter struct {
+	where string
+	args  []any
+}
+
+func (f *filter) and(cond string, v any) {
+	f.where, f.args = f.where+" AND "+cond, append(f.args, v)
+}
+
+// between limits a time column to [from, to).
+func (f *filter) between(column string, from, to *time.Time) {
+	if from != nil {
+		f.and(column+" >= ?", *from)
+	}
+	if to != nil {
+		f.and(column+" < ?", *to)
+	}
+}
+
+type entryRow struct {
+	ID                          uuid.UUID
+	ActorID, TargetID           *uuid.UUID
+	ActorLabel, Action, Details string
+	TargetType                  string
+	RequestID                   *string
+	CreatedAt                   time.Time
+}
+
+// page counts the rows of a table that match and reads one page of them into
+// rows. Table, columns and order are constants of this file.
+func page(ctx context.Context, store *db.Store, table, columns, order string, f filter, limit, offset int, rows any) (int, error) {
+	var total int
+	if err := store.Conn(ctx).Raw("SELECT count(*) FROM "+table+" WHERE "+f.where, f.args...).Scan(&total).Error; err != nil {
+		return 0, fmt.Errorf("audit: count %s: %w", table, err)
+	}
+	err := store.Conn(ctx).Raw("SELECT "+columns+" FROM "+table+" WHERE "+f.where+" ORDER BY "+order+" LIMIT ? OFFSET ?",
+		append(f.args, limit, offset)...).Scan(rows).Error
+	if err != nil {
+		return 0, fmt.Errorf("audit: list %s: %w", table, err)
+	}
+	return total, nil
+}
+
+// listEntries returns one venue's audit log, newest first.
+func listEntries(ctx context.Context, store *db.Store, q listQuery, limit, offset int) ([]entryRow, int, error) {
+	f := filter{where: "venue_id = ?", args: []any{q.venueID}}
+	if q.actorID != nil {
+		f.and("actor_id = ?", *q.actorID)
+	}
+	if q.action != "" {
+		f.and("action = ?", q.action)
+	}
+	if q.targetType != "" {
+		f.and("target_type = ?", q.targetType)
+	}
+	f.between("created_at", q.from, q.to)
+	var rows []entryRow
+	total, err := page(ctx, store, "audit_log", `id, actor_id, actor_label, action, target_type, target_id,
+		details::text AS details, request_id, created_at`, "created_at DESC, id DESC", f, limit, offset, &rows)
+	return rows, total, err
+}
+
+type eventRow struct {
+	ID                           uuid.UUID
+	Severity, Type, Details      string
+	OccurredAt                   time.Time
+	UserID, BookingID, PaymentID *uuid.UUID
+	RequestID                    *string
+}
+
+// listEvents returns system events, newest first.
+func listEvents(ctx context.Context, store *db.Store, q listQuery, limit, offset int) ([]eventRow, int, error) {
+	f := filter{where: "TRUE"}
+	if q.severity != "" {
+		f.and("severity = ?", q.severity)
+	}
+	if q.typ != "" {
+		f.and("type = ?", q.typ)
+	}
+	f.between("occurred_at", q.from, q.to)
+	var rows []eventRow
+	total, err := page(ctx, store, "system_events", `id, severity, type, occurred_at, user_id, booking_id, payment_id,
+		request_id, details::text AS details`, "occurred_at DESC, id DESC", f, limit, offset, &rows)
+	return rows, total, err
+}

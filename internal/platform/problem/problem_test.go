@@ -26,7 +26,7 @@ func TestCatalogueMatchesDocumentedStatuses(t *testing.T) {
 		EmailNotVerified: 403, AccountSuspended: 403, NotFound: 404, SlotUnavailable: 409,
 		RequestInProgress: 409, RefreshInProgress: 409, BookingNotCancellable: 409,
 		BookingStarted: 409, BookingNotPayable: 409, HoldLimitReached: 409,
-		RefundAlreadyResolved: 409, PaymentAlreadyReview: 409, TokenInvalidOrExpired: 410,
+		RefundAlreadyResolved: 409, PaymentAlreadyReview: 409, RefundNotResolved: 409, TokenInvalidOrExpired: 410,
 		ValidationFailed: 422, IdempotencyKeyReused: 422, OutsideOpeningHours: 422,
 		TooSoon: 422, TooFar: 422, InThePast: 422, RateLimited: 429,
 		PaymentProviderError: 502, ServiceUnavailable: 503, Internal: 500,

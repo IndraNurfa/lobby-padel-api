@@ -6,16 +6,16 @@ The system never moves money. It records what is owed; an admin pays it outside 
 
 | What happened | Refund |
 |---|---|
-| Player cancels a paid booking more than `refund_cutoff_hours` before the start | `REFUND_PENDING`, full amount |
-| Player cancels at or inside the cutoff | `NOT_ELIGIBLE`, recorded only |
 | Admin cancels a paid booking | `REFUND_PENDING`, full amount |
 | Unpaid hold cancelled or expired | none |
 | Late or wrong-amount payment, admin answers `REFUND_OWED` | `REFUND_PENDING`, the amount received |
 
+A player cannot cancel a paid booking in the system (D-056). They contact the venue, and an admin cancels it with `POST /v1/admin/bookings/{id}/cancel`.
+
 ## Paying a refund
 
 1. `GET /v1/admin/refunds` lists what is waiting.
-2. Refund the money in the Midtrans dashboard (or hand it back).
+2. Pay the money back outside the system, any way that suits: bank transfer, cash, or the Midtrans dashboard for the methods it can refund (bank virtual accounts cannot be refunded there). The list shows the customer's name, email and masked phone; the full phone number is on the user's detail.
 3. `POST /v1/admin/refunds/{id}/resolve` with `reference` (required) and `note`. The player gets an email with the amount and the `reference` (never the `note`), so put the transfer reference there and nothing private. This works once; a second call answers 409.
 
 ## Late payments
@@ -24,7 +24,11 @@ The system never moves money. It records what is owed; an admin pays it outside 
 
 ## Ledger
 
-`/v1/admin/ledger`, `/summary` and `/export.csv`. Entries are never changed or deleted. There is no endpoint to write a `REVERSAL` correction yet.
+`/v1/admin/ledger`, `/summary` and `/export.csv`. Entries are never changed or deleted.
+
+## Marked paid by mistake
+
+`POST /v1/admin/refunds/{id}/reverse` with a `reason`, for example when the transfer bounced. The refund waits again, the ledger gets a `REVERSAL` entry and the audit log keeps the old reference. **The player is not emailed about the reversal**: tell them yourself. Resolving it again sends the completion email with the new reference.
 
 ## `LEDGER_INVARIANT_BROKEN`
 

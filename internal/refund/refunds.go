@@ -2,6 +2,7 @@ package refund
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -142,10 +143,75 @@ func (s *Service) Resolve(ctx context.Context, id uuid.UUID, reference, note str
 			return err
 		}
 		if owner != uuid.Nil {
-			if err := s.d.Emails.Request(ctx, owner, templateCompleted, templateCompleted+":"+r.ID.String()); err != nil {
+			if err := s.requestCompleted(ctx, owner, r.ID); err != nil {
 				return err
 			}
 		}
+		out = r
+		return nil
+	})
+	return out, err
+}
+
+// requestCompleted queues the completion email. A refund paid again after a
+// reversal needs a new key, or the player would not hear of the new transfer.
+func (s *Service) requestCompleted(ctx context.Context, owner, refundID uuid.UUID) error {
+	n, err := s.reversals(ctx, refundID)
+	if err != nil {
+		return err
+	}
+	key := templateCompleted + ":" + refundID.String()
+	if n > 0 {
+		key += ":" + strconv.Itoa(n)
+	}
+	return s.d.Emails.Request(ctx, owner, templateCompleted, key)
+}
+
+// Reverse undoes a refund wrongly marked as paid (D-054): it waits to be paid
+// again, and a REVERSAL entry corrects the ledger. Nothing is edited or
+// removed there.
+func (s *Service) Reverse(ctx context.Context, id uuid.UUID, reason string) (Refund, error) {
+	who := auth.FromContext(ctx)
+	reason = strings.TrimSpace(reason)
+	if reason == "" || utf8.RuneCountInString(reason) > 500 {
+		return Refund{}, problem.Validation(problem.FieldError{Field: "reason", Code: "INVALID", Message: "Give a reason of 1 to 500 characters."})
+	}
+	var out Refund
+	err := s.d.Store.WithTx(ctx, func(ctx context.Context) error {
+		r, found, err := s.lock(ctx, id, who.VenueID)
+		if err != nil {
+			return err
+		}
+		if !found {
+			return problem.New(problem.NotFound, "The refund does not exist.")
+		}
+		if r.Status != Refunded {
+			return problem.New(problem.RefundNotResolved, "Only a refund marked as paid can be reversed.")
+		}
+		paid, err := s.unreversedPaid(ctx, r.ID)
+		if err != nil {
+			return err
+		}
+		err = s.ledger.Record(ctx, Entry{VenueID: r.VenueID, BookingID: r.BookingID, PaymentID: r.PaymentID,
+			RefundID: r.ID, Reverses: paid.ID, Type: Reversal, Method: paid.Method, Note: reason,
+			CashDelta: -paid.CashDelta, LiabilityDelta: -paid.RefundLiabilityDelta,
+			RecordedBy: who.UserID, OccurredAt: s.d.Clock.Now()})
+		if err != nil {
+			return err
+		}
+		if err := s.setPending(ctx, r.ID); err != nil {
+			return err
+		}
+		var reference string
+		if r.Reference != nil {
+			reference = *r.Reference
+		}
+		err = s.d.Audit.Record(ctx, audit.Entry{VenueID: r.VenueID, ActorID: who.UserID, Action: "REFUND_REVERSED",
+			TargetType: "refund", TargetID: r.ID, Details: map[string]any{"reason": reason, "reference": reference, "amount": r.Amount}})
+		if err != nil {
+			return err
+		}
+		r.Status, r.Reference, r.Note, r.ResolvedBy, r.ResolvedAt = Pending, nil, nil, nil, nil
 		out = r
 		return nil
 	})

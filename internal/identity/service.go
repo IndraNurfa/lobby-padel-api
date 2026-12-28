@@ -333,6 +333,19 @@ func (s *Service) Login(ctx context.Context, email, password string, client Clie
 		agent = strings.ToValidUTF8(agent[:300], "")
 	}
 	err = s.c.Store.WithTx(ctx, func(ctx context.Context) error {
+		// Read the account again under the row lock: a suspension or password
+		// reset that committed meanwhile has already revoked the sessions it
+		// could see.
+		if err := s.repo.lockUser(ctx, u.ID); err != nil {
+			return err
+		}
+		current, found, err := s.repo.userByID(ctx, u.ID)
+		if err != nil || !found || current.Status == StatusSuspended {
+			return errors.Join(err, errSuspended)
+		}
+		if current.PasswordHash != u.PasswordHash {
+			return errCredentials
+		}
 		if err := s.repo.insertSession(ctx, Session{ID: sessionID, UserID: u.ID, AccessTokenHMAC: s.mac(t.Access),
 			AccessExpiresAt: t.AccessExpiresAt, AbsoluteExpiresAt: absolute, UserAgent: agent, IP: client.IP, CreatedAt: now}); err != nil {
 			return err
@@ -559,11 +572,23 @@ func (s *Service) ChangePassword(ctx context.Context, id auth.Identity, current,
 		return err
 	}
 	err = s.c.Store.WithTx(ctx, func(ctx context.Context) error {
+		// The password verified above must still be the account's: a reset
+		// may have committed meanwhile.
+		if err := s.repo.lockUser(ctx, u.ID); err != nil {
+			return err
+		}
+		locked, found, err := s.repo.userByID(ctx, u.ID)
+		if err != nil || !found {
+			return errors.Join(errUnauthenticated, err)
+		}
+		if locked.PasswordHash != u.PasswordHash {
+			return field("current_password", "INCORRECT", "The current password is incorrect.")
+		}
 		now := s.c.Clock.Now()
 		if err := s.repo.setPassword(ctx, u.ID, hash, now); err != nil {
 			return err
 		}
-		_, err := s.repo.revokeSessions(ctx, u.ID, uuid.Nil, "PASSWORD_CHANGE", now)
+		_, err = s.repo.revokeSessions(ctx, u.ID, uuid.Nil, "PASSWORD_CHANGE", now)
 		return err
 	})
 	if err != nil {

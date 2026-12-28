@@ -65,7 +65,9 @@ func bookingEmails(mail *notification.Service, bookings *booking.Service, paymen
 	accounts *identity.Service, refunds *refund.Service, webURL string) {
 	// The completed refund email is keyed by refund.
 	mail.RegisterLoader("refund_completed", func(ctx context.Context, d notification.Delivery) (string, notification.Data, error) {
+		// refund_completed:{refund}, with a counter after a reversal.
 		_, raw, _ := strings.Cut(d.DedupeKey, ":")
+		raw, _, _ = strings.Cut(raw, ":")
 		id, err := uuid.Parse(raw)
 		if err != nil {
 			return "", nil, notification.ErrPermanent
@@ -73,6 +75,10 @@ func bookingEmails(mail *notification.Service, bookings *booking.Service, paymen
 		r, err := refunds.Notice(ctx, id)
 		if err != nil {
 			return "", nil, errors.Join(errors.New("refund email: could not load the refund"), err)
+		}
+		// Reversed before this was sent: the money did not go out.
+		if r.Status != refund.Refunded {
+			return "", nil, notification.ErrPermanent
 		}
 		n, err := bookings.Notice(ctx, r.BookingID)
 		if err != nil {

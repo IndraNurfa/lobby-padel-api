@@ -95,6 +95,10 @@ func checkTransition(c Change) error {
 			if !c.StartsAt.After(c.Now) {
 				return problem.New(problem.BookingStarted, "This booking has already started.")
 			}
+			// A player asks the venue, and an admin cancels (D-056).
+			if c.Actor == ActorPlayer {
+				return problem.New(problem.BookingNotCancellable, "Contact the venue to cancel a paid booking.")
+			}
 			return nil
 		}
 		return problem.New(problem.BookingNotCancellable, "This booking cannot be cancelled.")
@@ -191,5 +195,6 @@ type View struct {
 	// Admin views only.
 	UserID        *uuid.UUID `json:"user_id,omitempty"`
 	CustomerName  *string    `json:"customer_name,omitempty"`
+	CustomerEmail string     `json:"customer_email,omitempty"`
 	CustomerPhone string     `json:"customer_phone,omitempty"`
 }

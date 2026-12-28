@@ -3,16 +3,21 @@ package identity
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
 	"github.com/IndraNurfa/lobby-padel-api/internal/audit"
+	"github.com/IndraNurfa/lobby-padel-api/internal/platform/auth"
+	"github.com/IndraNurfa/lobby-padel-api/internal/platform/httpx"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/problem"
 )
 
-// Suspend blocks an account and ends its sessions at once. The admin
-// endpoints that call it arrive with the admin features.
+// Suspend blocks an account and ends its sessions at once.
 func (s *Service) Suspend(ctx context.Context, adminID, venueID, userID uuid.UUID, reason string) error {
 	reason = strings.TrimSpace(reason)
 	if reason == "" || len(reason) > 500 {
@@ -24,8 +29,11 @@ func (s *Service) Suspend(ctx context.Context, adminID, venueID, userID uuid.UUI
 	return s.c.Store.WithTx(ctx, func(ctx context.Context) error {
 		now := s.c.Clock.Now()
 		ok, err := s.repo.suspend(ctx, userID, reason, now)
-		if err != nil || !ok {
-			return errors.Join(err, notFoundUnless(ok))
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return notFoundUnless(ok)
 		}
 		if _, err := s.repo.revokeSessions(ctx, userID, uuid.Nil, "SUSPENDED", now); err != nil {
 			return err
@@ -39,8 +47,11 @@ func (s *Service) Suspend(ctx context.Context, adminID, venueID, userID uuid.UUI
 func (s *Service) Reactivate(ctx context.Context, adminID, venueID, userID uuid.UUID) error {
 	return s.c.Store.WithTx(ctx, func(ctx context.Context) error {
 		ok, err := s.repo.reactivate(ctx, userID, s.c.Clock.Now())
-		if err != nil || !ok {
-			return errors.Join(err, notFoundUnless(ok))
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return notFoundUnless(ok)
 		}
 		return s.c.Audit.Record(ctx, audit.Entry{VenueID: venueID, ActorID: adminID, Action: "user.reactivate",
 			TargetType: "user", TargetID: userID})
@@ -52,6 +63,98 @@ func notFoundUnless(ok bool) error {
 		return nil
 	}
 	return problem.New(problem.NotFound, "No user in that state.")
+}
+
+// AccountFilter narrows the account list. Q matches part of a name or email.
+type AccountFilter struct{ Status, Role, Q string }
+
+func (f AccountFilter) query() (accountQuery, []problem.FieldError) {
+	q := accountQuery{status: f.Status, role: f.Role, q: strings.TrimSpace(f.Q)}
+	var bad []problem.FieldError
+	oneOf := func(name, v string, allowed ...string) {
+		if v != "" && !slices.Contains(allowed, v) {
+			bad = append(bad, problem.FieldError{Field: name, Code: "INVALID", Message: "Use " + strings.Join(allowed, ", ") + "."})
+		}
+	}
+	oneOf("status", q.status, StatusPending, StatusActive, StatusSuspended)
+	oneOf("role", q.role, auth.RolePlayer, auth.RoleAdmin)
+	if utf8.RuneCountInString(q.q) > 254 || !utf8.ValidString(q.q) || strings.ContainsFunc(q.q, unicode.IsControl) {
+		bad = append(bad, problem.FieldError{Field: "q", Code: "INVALID", Message: "Use at most 254 printable characters."})
+	}
+	return q, bad
+}
+
+// AdminList returns the accounts the caller's venue manages, newest first:
+// every player and the venue's own admins.
+func (s *Service) AdminList(ctx context.Context, f AccountFilter, page httpx.Page) ([]Account, int, error) {
+	q, bad := f.query()
+	if bad != nil {
+		return nil, 0, problem.Validation(bad...)
+	}
+	q.venueID = auth.FromContext(ctx).VenueID
+	return s.repo.accounts(ctx, q, page.Size, page.Offset())
+}
+
+// AdminAccount returns one account the caller's venue manages.
+func (s *Service) AdminAccount(ctx context.Context, userID uuid.UUID) (Account, error) {
+	a, found, err := s.repo.account(ctx, auth.FromContext(ctx).VenueID, userID)
+	if err == nil && !found {
+		err = problem.New(problem.NotFound, "No such user.")
+	}
+	return a, err
+}
+
+// AdminSuspend is Suspend for an account the caller's venue manages.
+func (s *Service) AdminSuspend(ctx context.Context, userID uuid.UUID, reason string) (Account, error) {
+	if _, err := s.AdminAccount(ctx, userID); err != nil {
+		return Account{}, err
+	}
+	id := auth.FromContext(ctx)
+	if err := s.Suspend(ctx, id.UserID, id.VenueID, userID, reason); err != nil {
+		return Account{}, err
+	}
+	return s.AdminAccount(ctx, userID)
+}
+
+// AdminReactivate is Reactivate for an account the caller's venue manages.
+func (s *Service) AdminReactivate(ctx context.Context, userID uuid.UUID) (Account, error) {
+	if _, err := s.AdminAccount(ctx, userID); err != nil {
+		return Account{}, err
+	}
+	id := auth.FromContext(ctx)
+	if err := s.Reactivate(ctx, id.UserID, id.VenueID, userID); err != nil {
+		return Account{}, err
+	}
+	return s.AdminAccount(ctx, userID)
+}
+
+// AdminRevokeSessions ends every session of an account. The account can log in
+// again.
+func (s *Service) AdminRevokeSessions(ctx context.Context, userID uuid.UUID) error {
+	if _, err := s.AdminAccount(ctx, userID); err != nil {
+		return err
+	}
+	id := auth.FromContext(ctx)
+	return s.c.Store.WithTx(ctx, func(ctx context.Context) error {
+		n, err := s.repo.revokeSessions(ctx, userID, uuid.Nil, "ADMIN", s.c.Clock.Now())
+		if err != nil {
+			return err
+		}
+		return s.c.Audit.Record(ctx, audit.Entry{VenueID: id.VenueID, ActorID: id.UserID, Action: "user.revoke_sessions",
+			TargetType: "user", TargetID: userID, Details: map[string]any{"sessions": n}})
+	})
+}
+
+// phone returns the whole number, for the one screen that may show it.
+func (s *Service) phone(u User) (string, error) {
+	if len(u.PhoneEnc) == 0 {
+		return "", nil
+	}
+	plain, err := s.c.Phones.Decrypt(u.PhoneEnc, u.ID[:])
+	if err != nil {
+		return "", fmt.Errorf("identity: decrypt phone: %w", err)
+	}
+	return string(plain), nil
 }
 
 // ErrEmailTaken is returned when the address already has an account.

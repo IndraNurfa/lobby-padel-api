@@ -19,12 +19,14 @@ const (
 	PaymentReceived        = "PAYMENT_RECEIVED"
 	Owed                   = "REFUND_OWED"
 	Paid                   = "REFUND_PAID"
+	Reversal               = "REVERSAL"
 )
 
 // Entry is one money movement. The ledger is append-only.
 type Entry struct {
 	VenueID, BookingID, PaymentID, RefundID, RecordedBy uuid.UUID
-	Type, Method                                        string
+	Reverses                                            uuid.UUID // the entry a Reversal corrects
+	Type, Method, Note                                  string
 	CashDelta, LiabilityDelta                           int64
 	OccurredAt                                          time.Time
 }
@@ -39,10 +41,11 @@ func NewLedger(store *db.Store) *Ledger { return &Ledger{store} }
 func (l *Ledger) Record(ctx context.Context, e Entry) error {
 	recorder := uuid.NullUUID{UUID: e.RecordedBy, Valid: e.RecordedBy != uuid.Nil}
 	err := l.store.Conn(ctx).Exec(`INSERT INTO ledger_entries
-		(id, venue_id, entry_type, cash_delta, refund_liability_delta, method, booking_id, payment_id, refund_id, recorded_by, occurred_at)
-		VALUES (?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?)`,
+		(id, venue_id, entry_type, cash_delta, refund_liability_delta, method, booking_id, payment_id, refund_id, recorded_by, occurred_at, reverses_entry_id, note)
+		VALUES (?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, ?, NULLIF(?, ''))`,
 		uuid.Must(uuid.NewV7()), e.VenueID, e.Type, e.CashDelta, e.LiabilityDelta, e.Method, e.BookingID, e.PaymentID,
-		uuid.NullUUID{UUID: e.RefundID, Valid: e.RefundID != uuid.Nil}, recorder, e.OccurredAt).Error
+		uuid.NullUUID{UUID: e.RefundID, Valid: e.RefundID != uuid.Nil}, recorder, e.OccurredAt,
+		uuid.NullUUID{UUID: e.Reverses, Valid: e.Reverses != uuid.Nil}, e.Note).Error
 	if err != nil {
 		return fmt.Errorf("refund: ledger %s: %w", e.Type, err)
 	}
@@ -77,13 +80,14 @@ func (s *Service) Summaries(ctx context.Context, bookingIDs []uuid.UUID) (map[uu
 type Notice struct {
 	BookingID uuid.UUID
 	Amount    int64
+	Status    string
 	Reference string // of the transfer, once paid
 }
 
 // Notice returns the facts of a refund.
 func (s *Service) Notice(ctx context.Context, id uuid.UUID) (Notice, error) {
 	var n Notice
-	res := s.d.Store.Conn(ctx).Raw(`SELECT booking_id, amount, coalesce(reference, '') AS reference FROM refunds WHERE id = ?`, id).Scan(&n)
+	res := s.d.Store.Conn(ctx).Raw(`SELECT booking_id, amount, status, coalesce(reference, '') AS reference FROM refunds WHERE id = ?`, id).Scan(&n)
 	if res.Error != nil || res.RowsAffected == 0 {
 		return Notice{}, fmt.Errorf("refund: notice %s: %w", id, errors.Join(res.Error, errNotFound))
 	}
@@ -163,4 +167,43 @@ func pendingAge(ctx context.Context, store *db.Store) (int64, *time.Time, error)
 		return 0, nil, fmt.Errorf("refund: pending: %w", err)
 	}
 	return out.N, out.Oldest, nil
+}
+
+// paidEntry is a REFUND_PAID entry of the ledger.
+type paidEntry struct {
+	ID                              uuid.UUID
+	CashDelta, RefundLiabilityDelta int64
+	Method                          string
+}
+
+// unreversedPaid is the payment of a refund that no reversal has corrected.
+func (s *Service) unreversedPaid(ctx context.Context, refundID uuid.UUID) (paidEntry, error) {
+	var e paidEntry
+	res := s.d.Store.Conn(ctx).Raw(`SELECT id, cash_delta, refund_liability_delta, coalesce(method, '') AS method
+		FROM ledger_entries p WHERE refund_id = ? AND entry_type = ?
+		AND NOT EXISTS (SELECT 1 FROM ledger_entries r WHERE r.reverses_entry_id = p.id)`, refundID, Paid).Scan(&e)
+	if res.Error != nil || res.RowsAffected != 1 {
+		return e, fmt.Errorf("refund: paid entry of %s (%d found): %w", refundID, res.RowsAffected, errors.Join(res.Error, errNotFound))
+	}
+	return e, nil
+}
+
+// reversals counts how often a refund was undone.
+func (s *Service) reversals(ctx context.Context, refundID uuid.UUID) (int, error) {
+	var n int
+	err := s.d.Store.Conn(ctx).Raw(`SELECT count(*) FROM ledger_entries WHERE refund_id = ? AND entry_type = ?`,
+		refundID, Reversal).Scan(&n).Error
+	if err != nil {
+		return 0, fmt.Errorf("refund: reversals: %w", err)
+	}
+	return n, nil
+}
+
+func (s *Service) setPending(ctx context.Context, id uuid.UUID) error {
+	err := s.d.Store.Conn(ctx).Exec(`UPDATE refunds SET status = ?, reference = NULL, note = NULL, resolved_by = NULL,
+		resolved_at = NULL WHERE id = ?`, Pending, id).Error
+	if err != nil {
+		return fmt.Errorf("refund: reopen: %w", err)
+	}
+	return nil
 }

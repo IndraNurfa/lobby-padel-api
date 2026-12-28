@@ -101,7 +101,7 @@ Booking resource:
 | Blocks | `GET /courts/{id}/blocks`, `POST /courts/{id}/blocks`, `DELETE /blocks/{id}` |
 | Bookings | `GET /bookings` (filters: `status`, `kind`, `court_id`, `user_id`, `from`, `to`, `payment_status`, `q` for customer name), `GET /bookings/{id}`, `POST /bookings/walk-in`, `POST /bookings/{id}/cancel` (`reason` required) |
 | Payments | `GET /payments` (filters: `status`, `provider`, `review_status`, `from`, `to`), `GET /payments/{id}` (with history), `POST /payments/{id}/review` (`action`: `REFUND_OWED` or `NO_REFUND`, `note` required) |
-| Refunds | `GET /refunds` (default: `REFUND_PENDING`), `POST /refunds/{id}/resolve` (`reference` required, `note`) |
+| Refunds | `GET /refunds` (default: `REFUND_PENDING`), `POST /refunds/{id}/resolve` (`reference` required, `note`), `POST /refunds/{id}/reverse` (`reason` required; D-054) |
 | Ledger | `GET /ledger` (filters: `from`, `to`, `entry_type`, `method`), `GET /ledger/summary` (cash in, refunds paid, net cash, outstanding refunds, by day or method), `GET /ledger/export.csv` |
 | Users | `GET /users` (filters: `status`, `role`, `q`), `GET /users/{id}`, `POST /users/{id}/suspend` (`reason`), `POST /users/{id}/reactivate`, `POST /users/{id}/revoke-sessions` |
 | Analytics | `GET /analytics/summary`, `/analytics/bookings`, `/analytics/revenue`, `/analytics/utilization`, `/analytics/cancellations`, `/analytics/peak-hours` (all take `from`, `to`, `granularity` day or week or month) |
@@ -150,6 +150,7 @@ Validation errors return all failing fields at once (`422`). Business-rule failu
 | 409 | `BOOKING_NOT_PAYABLE` | Not `PENDING_PAYMENT`, or hold passed |
 | 409 | `HOLD_LIMIT_REACHED` | Already at the unpaid hold limit |
 | 409 | `REFUND_ALREADY_RESOLVED` | Refund not pending |
+| 409 | `REFUND_NOT_RESOLVED` | Reversal of a refund that is not marked paid (D-054) |
 | 409 | `PAYMENT_ALREADY_REVIEWED` | Review action on a non-flagged payment |
 | 410 | `TOKEN_INVALID_OR_EXPIRED` | Email verification or reset link (also covers used) |
 | 422 | `VALIDATION_FAILED` | Field errors in `errors[]` |

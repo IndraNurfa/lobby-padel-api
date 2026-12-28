@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/IndraNurfa/lobby-padel-api/internal/platform/contact"
+
 	"github.com/google/uuid"
 
 	"github.com/IndraNurfa/lobby-padel-api/internal/booking"
@@ -92,3 +94,9 @@ func SeedSampleBookings(ctx context.Context, cfg *config.Config, adminEmail, pla
 type noLock struct{}
 
 func (noLock) LockUser(context.Context, uuid.UUID) error { return nil }
+
+// The command line shows no admin view.
+func (noLock) Contacts(context.Context, []uuid.UUID) (map[uuid.UUID]contact.Contact, error) {
+	return nil, nil
+}
+func (noLock) Matching(context.Context, string) ([]uuid.UUID, error) { return nil, nil }

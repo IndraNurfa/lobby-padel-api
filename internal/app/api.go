@@ -15,7 +15,9 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/IndraNurfa/lobby-padel-api/db/migrations"
+	"github.com/IndraNurfa/lobby-padel-api/internal/analytics"
 	"github.com/IndraNurfa/lobby-padel-api/internal/api"
+	"github.com/IndraNurfa/lobby-padel-api/internal/audit"
 	"github.com/IndraNurfa/lobby-padel-api/internal/booking"
 	"github.com/IndraNurfa/lobby-padel-api/internal/identity"
 	"github.com/IndraNurfa/lobby-padel-api/internal/payment"
@@ -133,18 +135,28 @@ func NewAPI(ctx context.Context, cfg *config.Config, log *slog.Logger, version s
 			httpx.Check{Name: "postgres", Fn: store.Ping},
 			httpx.Check{Name: "redis", Fn: func(ctx context.Context) error { return redisx.Ping(ctx, rdb) }},
 		)},
-		venueHandler:   venue.NewHandler(venues),
-		accountHandler: identity.NewHandler(accounts),
-		bookingHandler: booking.NewHandler(booking.NewAvailability(venues, claims, o.clock), bookings),
-		paymentHandler: payment.NewHandler(payments),
-		refundHandler:  refund.NewHandler(newRefunds(store, o.clock, ident.mail)),
-		ledgerHandler:  refund.NewReportHandler(store),
+		venueHandler:     venue.NewHandler(venues),
+		accountHandler:   identity.NewHandler(accounts),
+		bookingHandler:   booking.NewHandler(booking.NewAvailability(venues, claims, o.clock), bookings),
+		paymentHandler:   payment.NewHandler(payments),
+		refundHandler:    refund.NewHandler(newRefunds(store, o.clock, ident.mail), bookings),
+		ledgerHandler:    refund.NewReportHandler(store),
+		analyticsHandler: analytics.NewHandler(store, o.clock),
+		auditHandler:     audit.NewReadHandler(store),
 	}, api.GinServerOptions{ErrorHandler: func(c *gin.Context, _ error, _ int) {
 		httpx.Fail(c, problem.New(problem.BadRequest, "A request parameter is missing or malformed."))
 	}})
 	// Midtrans is not a client of the contract: it signs what it posts.
 	router.POST("/v1/payments/midtrans/notification",
 		ident.limiter.Middleware(ruleNotification, ratelimit.ClientIP), payment.NewHandler(payments).Notification)
+
+	if cfg.SwaggerEnabled {
+		if err := mountDocs(router); err != nil {
+			_ = rdb.Close()
+			_ = store.Close()
+			return nil, fmt.Errorf("start: %w", err)
+		}
+	}
 
 	a := &API{log: log, cfg: cfg, store: store, redis: rdb, Router: router, Identity: accounts, Bookings: bookings, Payments: payments}
 	a.closeOne = func() {
@@ -175,12 +187,14 @@ func NewAPI(ctx context.Context, cfg *config.Config, log *slog.Logger, version s
 }
 
 type (
-	venueHandler   = venue.Handler
-	bookingHandler = booking.Handler
-	accountHandler = identity.Handler
-	paymentHandler = payment.Handler
-	refundHandler  = refund.Handler
-	ledgerHandler  = refund.ReportHandler
+	venueHandler     = venue.Handler
+	bookingHandler   = booking.Handler
+	accountHandler   = identity.Handler
+	paymentHandler   = payment.Handler
+	refundHandler    = refund.Handler
+	ledgerHandler    = refund.ReportHandler
+	analyticsHandler = analytics.Handler
+	auditHandler     = audit.ReadHandler
 )
 
 // handlers joins the module handlers into the generated server interface.
@@ -192,6 +206,8 @@ type handlers struct {
 	paymentHandler
 	refundHandler
 	ledgerHandler
+	analyticsHandler
+	auditHandler
 }
 
 var _ api.ServerInterface = handlers{}

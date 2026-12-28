@@ -57,7 +57,8 @@ func booking(v View) api.Booking {
 		Kind: string(v.Kind), Status: string(v.Status), Phase: optional(v.Phase),
 		StartsAt: v.StartsAt, EndsAt: v.EndsAt, Hours: v.Hours, HourlyPrice: v.HourlyPrice,
 		TotalAmount: v.TotalAmount, HoldExpiresAt: v.HoldExpiresAt, CreatedAt: v.CreatedAt,
-		UserId: v.UserID, CustomerName: v.CustomerName, CustomerPhone: optional(v.CustomerPhone),
+		UserId: v.UserID, CustomerName: v.CustomerName,
+		CustomerEmail: optional(v.CustomerEmail), CustomerPhone: optional(v.CustomerPhone),
 	}
 	if p := v.Payment; p != nil {
 		out.Payment = &api.BookingPayment{Id: p.ID, Status: p.Status, Method: p.Method}
@@ -158,5 +159,6 @@ func (h Handler) ListBookings(c *gin.Context, q api.ListBookingsParams) {
 // AdminListBookings implements GET /v1/admin/bookings.
 func (h Handler) AdminListBookings(c *gin.Context, q api.AdminListBookingsParams) {
 	h.list(c, Filter{Status: deref(q.Status), Phase: deref(q.Phase), From: deref(q.From), To: deref(q.To),
-		Kind: deref(q.Kind), Customer: deref(q.Q), CourtID: q.CourtId, UserID: q.UserId}, q.Page, q.PageSize)
+		Kind: deref(q.Kind), Customer: deref(q.Q), CourtID: q.CourtId, UserID: q.UserId,
+		PaymentStatus: deref(q.PaymentStatus)}, q.Page, q.PageSize)
 }

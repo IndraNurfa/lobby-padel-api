@@ -172,7 +172,7 @@ paths:
     post:
       operationId: cancelBooking
       tags: [booking]
-      summary: Cancel an own booking
+      summary: Cancel an own unpaid booking (a paid one is cancelled by the venue)
       security: [{bearerAuth: []}]
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -199,6 +199,7 @@ paths:
         - {name: court_id, in: query, schema: {type: string, format: uuid}}
         - {name: user_id, in: query, schema: {type: string, format: uuid}}
         - {name: q, in: query, schema: {type: string}}
+        - {name: payment_status, in: query, schema: {type: string}}
         - {name: page, in: query, schema: {type: integer}}
         - {name: page_size, in: query, schema: {type: integer}}
       responses:
@@ -338,6 +339,264 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Refund"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/refunds/{id}/reverse:
+    post:
+      operationId: adminReverseRefund
+      tags: [admin]
+      summary: Undo a refund wrongly marked as paid
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/RefundReverse"}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Refund"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/users:
+    get:
+      operationId: adminListUsers
+      tags: [admin]
+      summary: Accounts
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: status, in: query, schema: {type: string}}
+        - {name: role, in: query, schema: {type: string}}
+        - {name: q, in: query, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: page_size, in: query, schema: {type: integer}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AdminUserList"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/users/{id}:
+    get:
+      operationId: adminGetUser
+      tags: [admin]
+      summary: One account
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AdminUser"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/users/{id}/suspend:
+    post:
+      operationId: adminSuspendUser
+      tags: [admin]
+      summary: Block an account and end its sessions
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/UserSuspend"}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AdminUser"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/users/{id}/reactivate:
+    post:
+      operationId: adminReactivateUser
+      tags: [admin]
+      summary: Lift a suspension
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AdminUser"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/users/{id}/revoke-sessions:
+    post:
+      operationId: adminRevokeUserSessions
+      tags: [admin]
+      summary: End every session of an account
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "204":
+          description: Done
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/analytics/summary:
+    get:
+      operationId: adminAnalyticsSummary
+      tags: [admin]
+      summary: Totals of the period
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: from, in: query, schema: {type: string}}
+        - {name: to, in: query, schema: {type: string}}
+        - {name: granularity, in: query, schema: {type: string}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AnalyticsSummary"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/analytics/bookings:
+    get:
+      operationId: adminAnalyticsBookings
+      tags: [admin]
+      summary: Confirmed and cancelled bookings over time
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: from, in: query, schema: {type: string}}
+        - {name: to, in: query, schema: {type: string}}
+        - {name: granularity, in: query, schema: {type: string}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AnalyticsBookings"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/analytics/revenue:
+    get:
+      operationId: adminAnalyticsRevenue
+      tags: [admin]
+      summary: Money received and refunded over time
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: from, in: query, schema: {type: string}}
+        - {name: to, in: query, schema: {type: string}}
+        - {name: granularity, in: query, schema: {type: string}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AnalyticsRevenue"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/analytics/utilization:
+    get:
+      operationId: adminAnalyticsUtilization
+      tags: [admin]
+      summary: Booked against available hours per court
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: from, in: query, schema: {type: string}}
+        - {name: to, in: query, schema: {type: string}}
+        - {name: granularity, in: query, schema: {type: string}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AnalyticsUtilization"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/analytics/cancellations:
+    get:
+      operationId: adminAnalyticsCancellations
+      tags: [admin]
+      summary: Cancellation and expiry rates
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: from, in: query, schema: {type: string}}
+        - {name: to, in: query, schema: {type: string}}
+        - {name: granularity, in: query, schema: {type: string}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AnalyticsCancellations"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/analytics/peak-hours:
+    get:
+      operationId: adminAnalyticsPeakHours
+      tags: [admin]
+      summary: Confirmed bookings by start hour
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: from, in: query, schema: {type: string}}
+        - {name: to, in: query, schema: {type: string}}
+        - {name: granularity, in: query, schema: {type: string}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AnalyticsPeakHours"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/audit-log:
+    get:
+      operationId: adminListAuditLog
+      tags: [admin]
+      summary: What admins did
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: action, in: query, schema: {type: string}}
+        - {name: actor_id, in: query, schema: {type: string, format: uuid}}
+        - {name: target_type, in: query, schema: {type: string}}
+        - {name: from, in: query, schema: {type: string}}
+        - {name: to, in: query, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: page_size, in: query, schema: {type: integer}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AuditLogList"}
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/admin/system-events:
+    get:
+      operationId: adminListSystemEvents
+      tags: [admin]
+      summary: Operational events
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: severity, in: query, schema: {type: string}}
+        - {name: type, in: query, schema: {type: string}}
+        - {name: from, in: query, schema: {type: string}}
+        - {name: to, in: query, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: page_size, in: query, schema: {type: integer}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SystemEventList"}
         default:
           $ref: "#/components/responses/Problem"
   /v1/admin/ledger:
@@ -1132,7 +1391,8 @@ components:
         created_at: {type: string, format: date-time}
         user_id: {type: string, format: uuid, description: Admin views only}
         customer_name: {type: string, description: Admin views only}
-        customer_phone: {type: string, description: Admin views only}
+        customer_email: {type: string, description: "Admin views only; online bookings"}
+        customer_phone: {type: string, description: "Admin views only; masked for online bookings"}
     BookingList:
       type: object
       required: [items, page, page_size, total]
@@ -1172,6 +1432,9 @@ components:
       type: object
       required: [id, booking_id, provider, order_id, status, method, amount, is_late, review_status, review_reason, review_note, reviewed_by, reviewed_at, created_at, paid_at]
       properties:
+        customer_name: {type: string}
+        customer_email: {type: string, description: Online bookings only}
+        customer_phone: {type: string, description: Masked for online bookings}
         id: {type: string, format: uuid}
         booking_id: {type: string, format: uuid}
         provider: {type: string}
@@ -1221,6 +1484,9 @@ components:
       type: object
       required: [id, booking_id, payment_id, amount, status, reason, reference, note, resolved_by, resolved_at, created_at]
       properties:
+        customer_name: {type: string}
+        customer_email: {type: string, description: Online bookings only}
+        customer_phone: {type: string, description: Masked for online bookings}
         id: {type: string, format: uuid}
         booking_id: {type: string, format: uuid}
         payment_id: {type: string, format: uuid}
@@ -1237,6 +1503,178 @@ components:
       required: [items, page, page_size, total]
       properties:
         items: {type: array, items: {$ref: "#/components/schemas/Refund"}}
+        page: {type: integer}
+        page_size: {type: integer}
+        total: {type: integer}
+    RefundReverse:
+      type: object
+      required: [reason]
+      properties:
+        reason: {type: string}
+    UserSuspend:
+      type: object
+      required: [reason]
+      properties:
+        reason: {type: string}
+    AdminUser:
+      type: object
+      required: [id, email, full_name, phone, role, status, suspended_reason, suspended_at, email_verified_at, last_login_at, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        email: {type: string}
+        full_name: {type: string}
+        phone: {type: string, nullable: true}
+        role: {type: string}
+        status: {type: string}
+        suspended_reason: {type: string, nullable: true}
+        suspended_at: {type: string, format: date-time, nullable: true}
+        email_verified_at: {type: string, format: date-time, nullable: true}
+        last_login_at: {type: string, format: date-time, nullable: true}
+        created_at: {type: string, format: date-time}
+    AdminUserList:
+      type: object
+      required: [items, page, page_size, total]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/AdminUser"}}
+        page: {type: integer}
+        page_size: {type: integer}
+        total: {type: integer}
+    AnalyticsSummary:
+      type: object
+      required: [from, to, bookings_confirmed, bookings_cancelled, hours_booked, cash_received, cash_refunded, net_cash, cancellation_rate, expiry_rate, utilization_rate]
+      properties:
+        from: {type: string}
+        to: {type: string}
+        bookings_confirmed: {type: integer}
+        bookings_cancelled: {type: integer}
+        hours_booked: {type: integer}
+        cash_received: {type: integer, format: int64}
+        cash_refunded: {type: integer, format: int64}
+        net_cash: {type: integer, format: int64}
+        cancellation_rate: {type: number, format: double}
+        expiry_rate: {type: number, format: double}
+        utilization_rate: {type: number, format: double}
+    AnalyticsBookingRow:
+      type: object
+      required: [period, confirmed, cancelled]
+      properties:
+        period: {type: string}
+        confirmed: {type: integer}
+        cancelled: {type: integer}
+    AnalyticsBookings:
+      type: object
+      required: [from, to, granularity, rows]
+      properties:
+        from: {type: string}
+        to: {type: string}
+        granularity: {type: string}
+        rows: {type: array, items: {$ref: "#/components/schemas/AnalyticsBookingRow"}}
+    AnalyticsRevenueRow:
+      type: object
+      required: [period, received, refunded, net]
+      properties:
+        period: {type: string}
+        received: {type: integer, format: int64}
+        refunded: {type: integer, format: int64}
+        net: {type: integer, format: int64}
+    AnalyticsRevenue:
+      type: object
+      required: [from, to, granularity, rows]
+      properties:
+        from: {type: string}
+        to: {type: string}
+        granularity: {type: string}
+        rows: {type: array, items: {$ref: "#/components/schemas/AnalyticsRevenueRow"}}
+    AnalyticsUtilizationRow:
+      type: object
+      required: [period, court_id, court_name, booked_hours, available_hours, rate]
+      properties:
+        period: {type: string}
+        court_id: {type: string, format: uuid}
+        court_name: {type: string}
+        booked_hours: {type: integer}
+        available_hours: {type: integer}
+        rate: {type: number, format: double}
+    AnalyticsUtilization:
+      type: object
+      required: [from, to, granularity, rows]
+      properties:
+        from: {type: string}
+        to: {type: string}
+        granularity: {type: string}
+        rows: {type: array, items: {$ref: "#/components/schemas/AnalyticsUtilizationRow"}}
+    AnalyticsCancellationRow:
+      type: object
+      required: [period, created, cancelled, expired, cancellation_rate, expiry_rate]
+      properties:
+        period: {type: string}
+        created: {type: integer}
+        cancelled: {type: integer}
+        expired: {type: integer}
+        cancellation_rate: {type: number, format: double}
+        expiry_rate: {type: number, format: double}
+    AnalyticsCancellations:
+      type: object
+      required: [from, to, granularity, rows]
+      properties:
+        from: {type: string}
+        to: {type: string}
+        granularity: {type: string}
+        rows: {type: array, items: {$ref: "#/components/schemas/AnalyticsCancellationRow"}}
+    AnalyticsPeakRow:
+      type: object
+      required: [day_type, hour, bookings]
+      properties:
+        day_type: {type: string}
+        hour: {type: integer}
+        bookings: {type: integer}
+    AnalyticsPeakHours:
+      type: object
+      required: [from, to, granularity, rows]
+      properties:
+        from: {type: string}
+        to: {type: string}
+        granularity: {type: string}
+        rows: {type: array, items: {$ref: "#/components/schemas/AnalyticsPeakRow"}}
+    AuditLogEntry:
+      type: object
+      required: [id, actor_id, actor_label, action, target_type, target_id, details, request_id, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        actor_id: {type: string, format: uuid, nullable: true}
+        actor_label: {type: string}
+        action: {type: string}
+        target_type: {type: string}
+        target_id: {type: string, format: uuid, nullable: true}
+        details: {type: object, additionalProperties: true}
+        request_id: {type: string, nullable: true}
+        created_at: {type: string, format: date-time}
+    AuditLogList:
+      type: object
+      required: [items, page, page_size, total]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/AuditLogEntry"}}
+        page: {type: integer}
+        page_size: {type: integer}
+        total: {type: integer}
+    SystemEvent:
+      type: object
+      required: [id, severity, type, occurred_at, user_id, booking_id, payment_id, request_id, details]
+      properties:
+        id: {type: string, format: uuid}
+        severity: {type: string}
+        type: {type: string}
+        occurred_at: {type: string, format: date-time}
+        user_id: {type: string, format: uuid, nullable: true}
+        booking_id: {type: string, format: uuid, nullable: true}
+        payment_id: {type: string, format: uuid, nullable: true}
+        request_id: {type: string, nullable: true}
+        details: {type: object, additionalProperties: true}
+    SystemEventList:
+      type: object
+      required: [items, page, page_size, total]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/SystemEvent"}}
         page: {type: integer}
         page_size: {type: integer}
         total: {type: integer}
