@@ -488,7 +488,9 @@ func TestQAHostileFiltersNeverFail(t *testing.T) {
 	h.adminData()
 	sent := 0
 	try := func(path string) {
-		sent++
+		if sent++; sent%200 == 0 {
+			h.clk.Advance(time.Minute) // a new window of the general API limit
+		}
 		rec := h.request("Bearer admin", "GET", path, "")
 		if rec.Code != 200 && rec.Code != 400 && rec.Code != 422 && rec.Code != 404 {
 			shown := path
@@ -588,6 +590,7 @@ func total(o obj, k string) (n int64) {
 // returns received, refunded and net.
 func (h *harness) agree(from, to string) [3]int64 {
 	h.t.Helper()
+	h.clk.Advance(time.Minute) // a new window of the general API limit
 	q := "?from=" + from + "&to=" + to
 	get := func(path string) obj { return h.call("admin", "GET", path, "", 200) }
 	sum := get(apiPath + "summary" + q)

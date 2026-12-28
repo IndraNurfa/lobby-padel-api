@@ -47,6 +47,8 @@ var (
 	ruleForgot    = ratelimit.Rule{Scope: "forgot_email", Limit: 3, Window: time.Hour, OnDown: ratelimit.FailClosed}
 	ruleForgotIP  = ratelimit.Rule{Scope: "forgot_ip", Limit: 10, Window: time.Hour, OnDown: ratelimit.FailClosed}
 	ruleResend    = ratelimit.Rule{Scope: "resend", Limit: 3, Window: time.Hour, OnDown: ratelimit.FailClosed}
+	ruleVerifyIP  = ratelimit.Rule{Scope: "verify_ip", Limit: 20, Window: 15 * time.Minute, OnDown: ratelimit.FailClosed}
+	ruleResetIP   = ratelimit.Rule{Scope: "reset_ip", Limit: 10, Window: 15 * time.Minute, OnDown: ratelimit.FailClosed}
 )
 
 // Emails is how identity asks for mail; the notification module provides it.
@@ -227,7 +229,10 @@ func (s *Service) sendLink(ctx context.Context, user uuid.UUID, purpose, templat
 }
 
 // VerifyEmail activates the account behind a link.
-func (s *Service) VerifyEmail(ctx context.Context, token string) error {
+func (s *Service) VerifyEmail(ctx context.Context, token, ip string) error {
+	if err := s.limit(ctx, ruleVerifyIP, ip); err != nil {
+		return err
+	}
 	user, err := s.tokens.redeem(ctx, token, purposeVerify)
 	if errors.Is(err, errTokenGone) {
 		return errLink
@@ -505,7 +510,10 @@ func (s *Service) ForgotPassword(ctx context.Context, email, ip string) error {
 }
 
 // ResetPassword sets a new password from a link and ends every session.
-func (s *Service) ResetPassword(ctx context.Context, token, password string) error {
+func (s *Service) ResetPassword(ctx context.Context, token, password, ip string) error {
+	if err := s.limit(ctx, ruleResetIP, ip); err != nil {
+		return err
+	}
 	// Checked before the token is used, so a weak password does not burn it.
 	userID, err := s.tokens.peek(ctx, token, purposeReset)
 	if errors.Is(err, errTokenGone) {
