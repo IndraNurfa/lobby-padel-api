@@ -9,6 +9,7 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/IndraNurfa/lobby-padel-api/internal/api"
+	"github.com/IndraNurfa/lobby-padel-api/internal/platform/auth"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/clock"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/httpx"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/problem"
@@ -111,6 +112,9 @@ func (h Handler) ListCourts(c *gin.Context, q api.ListCourtsParams) {
 // AdminGetVenue implements GET /v1/admin/venue.
 func (h Handler) AdminGetVenue(c *gin.Context) {
 	v, err := h.s.Settings(c.Request.Context())
+	if err == nil && v.ID != auth.FromContext(c.Request.Context()).VenueID {
+		err = notFound("The venue")
+	}
 	reply(c, http.StatusOK, settingsDTO(v), err)
 }
 

@@ -663,6 +663,10 @@ func (f Filter) query() (query, []problem.FieldError) {
 			bad = append(bad, fieldError(field, "INVALID", "Use "+strings.Join(allowed, ", ")+"."))
 		}
 	}
+	// PostgreSQL refuses these bytes, which would turn a bad search into a 500.
+	if !utf8.ValidString(f.Customer) || strings.ContainsFunc(f.Customer, unicode.IsControl) {
+		bad = append(bad, fieldError("q", "INVALID", "Use printable characters."))
+	}
 	oneOf("status", f.Status, string(PendingPayment), string(Confirmed), string(Cancelled), string(Expired))
 	oneOf("phase", f.Phase, string(Upcoming), string(InProgress), string(Completed))
 	oneOf("kind", f.Kind, string(Online), string(KindWalkIn))

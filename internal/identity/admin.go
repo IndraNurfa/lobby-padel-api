@@ -29,8 +29,11 @@ func (s *Service) Suspend(ctx context.Context, adminID, venueID, userID uuid.UUI
 	return s.c.Store.WithTx(ctx, func(ctx context.Context) error {
 		now := s.c.Clock.Now()
 		ok, err := s.repo.suspend(ctx, userID, reason, now)
-		if err != nil || !ok {
-			return errors.Join(err, notFoundUnless(ok))
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return notFoundUnless(ok)
 		}
 		if _, err := s.repo.revokeSessions(ctx, userID, uuid.Nil, "SUSPENDED", now); err != nil {
 			return err
@@ -44,8 +47,11 @@ func (s *Service) Suspend(ctx context.Context, adminID, venueID, userID uuid.UUI
 func (s *Service) Reactivate(ctx context.Context, adminID, venueID, userID uuid.UUID) error {
 	return s.c.Store.WithTx(ctx, func(ctx context.Context) error {
 		ok, err := s.repo.reactivate(ctx, userID, s.c.Clock.Now())
-		if err != nil || !ok {
-			return errors.Join(err, notFoundUnless(ok))
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return notFoundUnless(ok)
 		}
 		return s.c.Audit.Record(ctx, audit.Entry{VenueID: venueID, ActorID: adminID, Action: "user.reactivate",
 			TargetType: "user", TargetID: userID})
