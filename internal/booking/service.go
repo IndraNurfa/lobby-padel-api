@@ -17,6 +17,7 @@ import (
 	"github.com/IndraNurfa/lobby-padel-api/internal/audit"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/auth"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/clock"
+	"github.com/IndraNurfa/lobby-padel-api/internal/platform/contact"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/crypto"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/db"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/httpx"
@@ -33,9 +34,12 @@ type Emails interface {
 }
 
 // Users locks a user row, so that one player's holds are counted one request
-// at a time. The identity module implements it.
+// at a time, and tells admins who booked. The identity module implements it.
 type Users interface {
 	LockUser(ctx context.Context, userID uuid.UUID) error
+	// Contacts and Matching serve the admin views.
+	Contacts(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]contact.Contact, error)
+	Matching(ctx context.Context, q string) ([]uuid.UUID, error)
 }
 
 // OfflinePayment is money taken at the desk for a walk-in.
@@ -605,24 +609,72 @@ func (s *Service) views(ctx context.Context, list []Booking) ([]View, error) {
 	return out, nil
 }
 
-// adminViews adds who booked. The walk-in phone is shown in full to admins
-// (LLD 04 section 3).
+// adminViews adds who booked.
 func (s *Service) adminViews(ctx context.Context, list []Booking) ([]View, error) {
 	out, err := s.views(ctx, list)
 	if err != nil {
 		return nil, err
 	}
+	who, err := s.contacts(ctx, list)
+	if err != nil {
+		return nil, err
+	}
 	for i, b := range list {
-		out[i].UserID, out[i].CustomerName = b.UserID, b.CustomerName
+		c := who[b.ID]
+		out[i].UserID = b.UserID
+		if c.Name != "" {
+			out[i].CustomerName = &c.Name
+		}
+		out[i].CustomerEmail, out[i].CustomerPhone = c.Email, c.Phone
+	}
+	return out, nil
+}
+
+// contacts is who booked, by booking id: the account of an online booking, or
+// what the desk wrote down for a walk-in, whose phone admins see in full.
+func (s *Service) contacts(ctx context.Context, list []Booking) (map[uuid.UUID]contact.Contact, error) {
+	var ids []uuid.UUID
+	for _, b := range list {
+		if b.UserID != nil {
+			ids = append(ids, *b.UserID)
+		}
+	}
+	accounts, err := s.d.Users.Contacts(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]contact.Contact, len(list))
+	for _, b := range list {
+		var c contact.Contact
+		if b.UserID != nil {
+			c = accounts[*b.UserID]
+		}
+		if b.CustomerName != nil {
+			c.Name = *b.CustomerName
+		}
 		if len(b.CustomerPhone) > 0 {
 			plain, err := s.d.Phones.Decrypt(b.CustomerPhone, b.ID[:])
 			if err != nil {
 				return nil, fmt.Errorf("booking: phone: %w", err)
 			}
-			out[i].CustomerPhone = string(plain)
+			c.Phone = string(plain)
 		}
+		out[b.ID] = c
 	}
 	return out, nil
+}
+
+// Customers is who made each booking, for the admin views of payments and
+// refunds. The caller passes ids of its own venue only.
+func (s *Service) Customers(ctx context.Context, bookingIDs []uuid.UUID) (map[uuid.UUID]contact.Contact, error) {
+	if len(bookingIDs) == 0 {
+		return nil, nil
+	}
+	list, err := s.d.Claims.byIDs(ctx, bookingIDs)
+	if err != nil {
+		return nil, err
+	}
+	return s.contacts(ctx, list)
 }
 
 func (s *Service) present(ctx context.Context, list []Booking) ([]View, error) {
@@ -703,6 +755,13 @@ func (s *Service) List(ctx context.Context, f Filter, p httpx.Page) ([]View, int
 			return nil, 0, err
 		}
 		q.venueID, q.userID = v.ID, &who.UserID
+	}
+	if q.customer != "" && isAdmin(who) {
+		ids, err := s.d.Users.Matching(ctx, q.customer)
+		if err != nil {
+			return nil, 0, err
+		}
+		q.customerIDs = ids
 	}
 	rows, total, err := s.d.Claims.list(ctx, q, p.Size, p.Offset())
 	if err != nil {

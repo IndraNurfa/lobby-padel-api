@@ -139,7 +139,7 @@ func NewAPI(ctx context.Context, cfg *config.Config, log *slog.Logger, version s
 		accountHandler:   identity.NewHandler(accounts),
 		bookingHandler:   booking.NewHandler(booking.NewAvailability(venues, claims, o.clock), bookings),
 		paymentHandler:   payment.NewHandler(payments),
-		refundHandler:    refund.NewHandler(newRefunds(store, o.clock, ident.mail)),
+		refundHandler:    refund.NewHandler(newRefunds(store, o.clock, ident.mail), bookings),
 		ledgerHandler:    refund.NewReportHandler(store),
 		analyticsHandler: analytics.NewHandler(store, o.clock),
 		auditHandler:     audit.NewReadHandler(store),

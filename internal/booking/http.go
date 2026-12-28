@@ -57,7 +57,8 @@ func booking(v View) api.Booking {
 		Kind: string(v.Kind), Status: string(v.Status), Phase: optional(v.Phase),
 		StartsAt: v.StartsAt, EndsAt: v.EndsAt, Hours: v.Hours, HourlyPrice: v.HourlyPrice,
 		TotalAmount: v.TotalAmount, HoldExpiresAt: v.HoldExpiresAt, CreatedAt: v.CreatedAt,
-		UserId: v.UserID, CustomerName: v.CustomerName, CustomerPhone: optional(v.CustomerPhone),
+		UserId: v.UserID, CustomerName: v.CustomerName,
+		CustomerEmail: optional(v.CustomerEmail), CustomerPhone: optional(v.CustomerPhone),
 	}
 	if p := v.Payment; p != nil {
 		out.Payment = &api.BookingPayment{Id: p.ID, Status: p.Status, Method: p.Method}

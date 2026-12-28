@@ -282,3 +282,20 @@ func (r repository) account(ctx context.Context, venueID, id uuid.UUID) (Account
 	}
 	return rows[0], true, nil
 }
+
+func (r repository) usersByID(ctx context.Context, ids []uuid.UUID) ([]User, error) {
+	var users []User
+	err := r.store.Conn(ctx).Raw("SELECT id, email, full_name, phone_enc FROM users WHERE id IN ?", ids).Scan(&users).Error
+	return users, err
+}
+
+func (r repository) matching(ctx context.Context, q string) ([]uuid.UUID, error) {
+	var rows []struct{ ID uuid.UUID }
+	err := r.store.Conn(ctx).Raw(`SELECT id FROM users
+		WHERE position(lower(?) in lower(full_name)) > 0 OR position(lower(?) in lower(email::text)) > 0`, q, q).Scan(&rows).Error
+	ids := make([]uuid.UUID, len(rows))
+	for i, row := range rows {
+		ids[i] = row.ID
+	}
+	return ids, err
+}

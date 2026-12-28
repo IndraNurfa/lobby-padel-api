@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -223,9 +224,10 @@ type query struct {
 	status          Status
 	kind            Kind
 	phase           Phase
-	customer        string
-	paymentStatus   string     // of the latest payment
-	from, to        *time.Time // starts_at in [from, to)
+	customer        string      // part of a walk-in name
+	customerIDs     []uuid.UUID // or an online booking by one of these
+	paymentStatus   string      // of the latest payment
+	from, to        *time.Time  // starts_at in [from, to)
 }
 
 func (r *Claims) list(ctx context.Context, f query, limit, offset int) ([]Booking, int, error) {
@@ -253,7 +255,13 @@ func (r *Claims) list(ctx context.Context, f query, limit, offset int) ([]Bookin
 		and("status = 'CONFIRMED' AND ends_at < ?", now)
 	}
 	if f.customer != "" {
-		and("position(lower(?) in lower(customer_name)) > 0", f.customer)
+		// The ids go in one parameter, so any number of matches fits.
+		ids := make([]string, len(f.customerIDs))
+		for i, id := range f.customerIDs {
+			ids[i] = id.String()
+		}
+		and("(position(lower(?) in lower(customer_name)) > 0 OR user_id = ANY(string_to_array(?, ',')::uuid[]))",
+			f.customer, strings.Join(ids, ","))
 	}
 	if f.paymentStatus != "" {
 		// "Latest" as in the payment summary of a booking view. The table is
@@ -278,6 +286,15 @@ func (r *Claims) list(ctx context.Context, f query, limit, offset int) ([]Bookin
 		return nil, 0, fmt.Errorf("booking: list: %w", err)
 	}
 	return rows, total, nil
+}
+
+func (r *Claims) byIDs(ctx context.Context, ids []uuid.UUID) ([]Booking, error) {
+	var rows []Booking
+	err := r.store.Conn(ctx).Raw("SELECT "+columns+" FROM bookings WHERE id IN ?", ids).Scan(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("booking: by ids: %w", err)
+	}
+	return rows, nil
 }
 
 func (r *Claims) unpaidHolds(ctx context.Context, userID uuid.UUID) (int, error) {

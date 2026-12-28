@@ -21,11 +21,21 @@ func venueTime(t *time.Time) *time.Time {
 }
 
 func adminPayment(p AdminPayment) api.AdminPayment {
-	return api.AdminPayment{Id: p.ID, BookingId: p.BookingID, Provider: p.Provider, OrderId: p.OrderID,
+	return api.AdminPayment{CustomerName: present(p.Customer.Name), CustomerEmail: present(p.Customer.Email),
+		CustomerPhone: present(p.Customer.Phone),
+		Id:            p.ID, BookingId: p.BookingID, Provider: p.Provider, OrderId: p.OrderID,
 		Status: p.Status, Method: p.Method, Amount: p.Amount, IsLate: p.IsLate,
 		ReviewStatus: p.ReviewStatus, ReviewReason: p.ReviewReason, ReviewNote: p.ReviewNote,
 		ReviewedBy: p.ReviewedBy, ReviewedAt: venueTime(p.ReviewedAt),
 		CreatedAt: p.CreatedAt.In(clock.Jakarta), PaidAt: venueTime(p.PaidAt)}
+}
+
+// present leaves an empty field out of the answer.
+func present(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }
 
 func optionalQuery(s *string) string {

@@ -58,7 +58,26 @@ func (s *Service) AdminList(ctx context.Context, f AdminFilter, page httpx.Page)
 		return nil, 0, problem.Validation(bad...)
 	}
 	q.venueID = auth.FromContext(ctx).VenueID
-	return s.d.Repo.adminList(ctx, q, page.Size, page.Offset())
+	list, total, err := s.d.Repo.adminList(ctx, q, page.Size, page.Offset())
+	if err == nil {
+		err = s.addCustomers(ctx, list)
+	}
+	return list, total, err
+}
+
+func (s *Service) addCustomers(ctx context.Context, list []AdminPayment) error {
+	ids := make([]uuid.UUID, len(list))
+	for i, p := range list {
+		ids[i] = p.BookingID
+	}
+	who, err := s.d.Bookings.Customers(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for i := range list {
+		list[i].Customer = who[list[i].BookingID]
+	}
+	return nil
 }
 
 // AdminDetail returns a payment of the caller's venue and its history.
@@ -70,6 +89,10 @@ func (s *Service) AdminDetail(ctx context.Context, id uuid.UUID) (AdminPayment, 
 	if !found {
 		return AdminPayment{}, nil, problem.New(problem.NotFound, "The payment does not exist.")
 	}
+	one := []AdminPayment{p}
+	if err := s.addCustomers(ctx, one); err != nil {
+		return AdminPayment{}, nil, err
+	}
 	history, err := s.d.Repo.historyOf(ctx, p.ID)
-	return p, history, err
+	return one[0], history, err
 }

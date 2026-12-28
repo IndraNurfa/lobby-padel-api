@@ -191,5 +191,6 @@ type View struct {
 	// Admin views only.
 	UserID        *uuid.UUID `json:"user_id,omitempty"`
 	CustomerName  *string    `json:"customer_name,omitempty"`
+	CustomerEmail string     `json:"customer_email,omitempty"`
 	CustomerPhone string     `json:"customer_phone,omitempty"`
 }

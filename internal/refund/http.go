@@ -1,20 +1,67 @@
 package refund
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
 	"github.com/IndraNurfa/lobby-padel-api/internal/api"
+	"github.com/IndraNurfa/lobby-padel-api/internal/platform/contact"
 	"github.com/IndraNurfa/lobby-padel-api/internal/platform/httpx"
 )
 
+// Customers tells who made each booking. The booking module implements it.
+type Customers interface {
+	Customers(ctx context.Context, bookingIDs []uuid.UUID) (map[uuid.UUID]contact.Contact, error)
+}
+
 // Handler serves the refund endpoints.
-type Handler struct{ s *Service }
+type Handler struct {
+	s   *Service
+	who Customers
+}
 
 // NewHandler returns a Handler.
-func NewHandler(s *Service) Handler { return Handler{s} }
+func NewHandler(s *Service, who Customers) Handler { return Handler{s, who} }
+
+// views adds who is owed the money, so that the admin can reach them.
+func (h Handler) views(ctx context.Context, list ...Refund) ([]api.Refund, error) {
+	ids := make([]uuid.UUID, len(list))
+	for i, r := range list {
+		ids[i] = r.BookingID
+	}
+	who, err := h.who.Customers(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]api.Refund, len(list))
+	for i, r := range list {
+		out[i] = view(r)
+		c := who[r.BookingID]
+		out[i].CustomerName, out[i].CustomerEmail, out[i].CustomerPhone = present(c.Name), present(c.Email), present(c.Phone)
+	}
+	return out, nil
+}
+
+// one answers a single refund.
+func (h Handler) one(c *gin.Context, r Refund) {
+	out, err := h.views(c.Request.Context(), r)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, out[0])
+}
+
+// present leaves an empty field out of the answer.
+func present(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
 
 // AdminListRefunds implements GET /v1/admin/refunds.
 func (h Handler) AdminListRefunds(c *gin.Context, q api.AdminListRefundsParams) {
@@ -33,9 +80,12 @@ func (h Handler) AdminListRefunds(c *gin.Context, q api.AdminListRefundsParams) 
 		return
 	}
 	out := api.RefundList{Items: []api.Refund{}, Page: page.Number, PageSize: page.Size, Total: total}
-	for _, r := range items {
-		out.Items = append(out.Items, view(r))
+	views, err := h.views(c.Request.Context(), items...)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
 	}
+	out.Items = append(out.Items, views...)
 	c.JSON(http.StatusOK, out)
 }
 
@@ -55,7 +105,7 @@ func (h Handler) AdminResolveRefund(c *gin.Context, id uuid.UUID) {
 		httpx.Fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, view(r))
+	h.one(c, r)
 }
 
 func view(r Refund) api.Refund {
@@ -76,5 +126,5 @@ func (h Handler) AdminReverseRefund(c *gin.Context, id uuid.UUID) {
 		httpx.Fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, view(r))
+	h.one(c, r)
 }

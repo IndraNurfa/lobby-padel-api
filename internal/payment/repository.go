@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/IndraNurfa/lobby-padel-api/internal/platform/contact"
+
 	"github.com/google/uuid"
 
 	"github.com/IndraNurfa/lobby-padel-api/internal/booking"
@@ -275,6 +277,8 @@ type AdminPayment struct {
 	ReviewedAt       *time.Time
 	CreatedAt        time.Time
 	PaidAt           *time.Time
+	// Customer is who made the booking; the service fills it.
+	Customer contact.Contact `gorm:"-"`
 }
 
 // HistoryEntry is one status change of a payment.
